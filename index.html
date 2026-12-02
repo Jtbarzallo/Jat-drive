@@ -671,6 +671,23 @@
                 <input type="checkbox" id="setAudio">
             </div>
 
+            <div id="cloudSection" style="display:none;">
+                <div class="setting">
+                    <div>☁️ Subir todo el viaje a OneDrive<small>Guarda cada bloque en Películas/JATDrive; OneDrive lo sube solo con WiFi</small></div>
+                    <input type="checkbox" id="setCloud">
+                </div>
+                <div class="setting">
+                    <div>Borrar del celular después de<small>Para no llenar la memoria (ya estarán en OneDrive)</small></div>
+                    <select id="setCloudDays">
+                        <option value="3">3 días</option>
+                        <option value="7">7 días</option>
+                        <option value="15">15 días</option>
+                        <option value="30">30 días</option>
+                        <option value="0">Nunca</option>
+                    </select>
+                </div>
+            </div>
+
             <div id="updateSection" style="display:none; padding:12px 0; border-bottom:1px solid var(--border);">
                 <div style="font-size:0.95rem; font-weight:700;">🔄 Actualizaciones<small id="updVersion" style="display:block; color:var(--text-muted); font-weight:500; font-size:0.78rem; margin-top:2px;"></small></div>
                 <div class="setting" style="border:none; padding:10px 0;">
@@ -734,7 +751,9 @@
             burnHud: true,           // Sello de fecha/hora/velocidad dentro del vídeo
             autoSaveIncidents: true, // Descargar clips protegidos como archivo
             recordAudio: true,
-            autoUpdate: true         // Buscar actualización al abrir la app
+            autoUpdate: true,        // Buscar actualización al abrir la app
+            cloudUpload: true,       // Copiar todo el viaje a Películas/JATDrive (OneDrive lo sube por WiFi)
+            cloudKeepDays: 7         // Días que los vídeos quedan en el celular después
         };
         const IS_APP = typeof window.JATAndroid !== 'undefined';
         const INCIDENT_COOLDOWN_MS = 8000;   // Evita marcar 20 incidentes por un solo bache
@@ -1735,6 +1754,11 @@
             lockIds.forEach(id => $(id).disabled = lock);
             showStorageInfo();
             if (IS_APP) {
+                $('cloudSection').style.display = 'block';
+                $('setCloud').checked = settings.cloudUpload;
+                $('setCloudDays').value = String(settings.cloudKeepDays);
+                $('setCloud').disabled = lock;
+                $('setCloudDays').disabled = lock;
                 $('updateSection').style.display = 'block';
                 $('setAutoUpdate').checked = settings.autoUpdate;
                 $('updVersion').textContent = `Versión instalada: ${JATAndroid.appVersion()}`;
@@ -1752,7 +1776,11 @@
             settings.burnHud = $('setBurnHud').checked;
             settings.autoSaveIncidents = $('setAutoSave').checked;
             settings.recordAudio = $('setAudio').checked;
-            if (IS_APP) settings.autoUpdate = $('setAutoUpdate').checked;
+            if (IS_APP) {
+                settings.autoUpdate = $('setAutoUpdate').checked;
+                settings.cloudUpload = $('setCloud').checked;
+                settings.cloudKeepDays = +$('setCloudDays').value;
+            }
             saveSettings();
             $('settingsModal').classList.remove('open');
             if (!isRecording && audioBefore !== settings.recordAudio) initCamera();

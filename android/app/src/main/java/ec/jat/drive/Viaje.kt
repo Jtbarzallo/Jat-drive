@@ -62,6 +62,7 @@ class Bloque(val id: Int, val inicioIso: String, val archivo: File) {
     @Volatile var protegido = false
     @Volatile var terminado = false
     @Volatile var exportado = false
+    @Volatile var enGaleria = false
 
     fun nombreDescarga(): String {
         val ms = try {
@@ -73,7 +74,7 @@ class Bloque(val id: Int, val inicioIso: String, val archivo: File) {
 
     fun json(): JSONObject = JSONObject()
         .put("id", id).put("inicio", inicioIso).put("protegido", protegido)
-        .put("terminado", terminado).put("exportado", exportado)
+        .put("terminado", terminado).put("exportado", exportado).put("enGaleria", enGaleria)
         .put("archivo", archivo.name)
         .put("archivo_video", nombreDescarga())
         .put("incidentes", JSONArray().apply { synchronized(incidentes) { incidentes.forEach { put(it.json()) } } })
@@ -85,6 +86,7 @@ class Bloque(val id: Int, val inicioIso: String, val archivo: File) {
             b.protegido = j.optBoolean("protegido")
             b.terminado = true
             b.exportado = j.optBoolean("exportado")
+            b.enGaleria = j.optBoolean("enGaleria")
             j.optJSONArray("incidentes")?.let { a -> for (i in 0 until a.length()) b.incidentes.add(Incidente.de(a.getJSONObject(i))) }
             j.optJSONArray("telemetria")?.let { a -> for (i in 0 until a.length()) b.telemetria.add(Punto.de(a.getJSONObject(i))) }
             return b

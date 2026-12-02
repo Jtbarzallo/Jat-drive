@@ -100,6 +100,8 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
     private var conSello = true
     private var autoGuardar = true
     private var conAudio = true
+    private var subirNube = true
+    private var diasGaleria = 7
 
     // ---------- Estado ----------
     lateinit var viaje: Viaje
@@ -170,6 +172,8 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
             conSello = j.optBoolean("burnHud", true)
             autoGuardar = j.optBoolean("autoSaveIncidents", true)
             conAudio = j.optBoolean("recordAudio", true)
+            subirNube = j.optBoolean("cloudUpload", true)
+            diasGaleria = j.optInt("cloudKeepDays", 7)
         } catch (_: Exception) {
         }
     }
@@ -199,6 +203,7 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "JATDrive:grabando").apply { acquire() }
 
         limpiarViajesAnteriores()
+        Thread { Descargas.limpiarGaleria(this, diasGaleria) }.start()
         inicioViaje = SystemClock.elapsedRealtime()
         val ahora = System.currentTimeMillis()
         val id = sello(ahora)
@@ -332,6 +337,7 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
             synchronized(viaje.bloques) { viaje.bloques.remove(b) }
         }
         if (b.protegido && autoGuardar) exportar(b)
+        if (subirNube) aGaleria(b)
 
         if (inesperado) {
             // Algo cortó la grabación (Android, cámara ocupada…): se retoma solo
@@ -351,7 +357,7 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
     /** Borra los bloques normales más viejos (los protegidos nunca se borran). */
     private fun aplicarBucle() {
         val normales = synchronized(viaje.bloques) {
-            viaje.bloques.filter { !it.protegido && it.terminado && it !== bloqueActual }
+            viaje.bloques.filter { !it.protegido && it.terminado && it !== bloqueActual && (!subirNube || it.enGaleria) }
         }
         var sobran = normales.size - maxNormales
         for (b in normales) {
@@ -367,6 +373,19 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
         Thread {
             if (Descargas.copiar(this, b.archivo, b.nombreDescarga(), "video/mp4")) {
                 b.exportado = true
+                viaje.guardar()
+            }
+        }.start()
+    }
+
+    /** Copia el bloque a Películas/JATDrive para que OneDrive lo suba por WiFi. */
+    private fun aGaleria(b: Bloque) {
+        if (b.enGaleria || !b.archivo.isFile) return
+        val f = b.archivo
+        val nombre = b.nombreDescarga()
+        Thread {
+            if (Descargas.copiarAGaleria(this, f, nombre)) {
+                b.enGaleria = true
                 viaje.guardar()
             }
         }.start()

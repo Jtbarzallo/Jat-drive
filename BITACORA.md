@@ -20,3 +20,8 @@
 - La página queda encima de la vista previa de la cámara; la revisión carga los MP4 del viaje.
 - Respaldo: clips de incidente y reporte del viaje se copian a `Descargas/JATDrive`; el reporte se reescribe en cada incidente y al terminar. Antes de empezar un viaje nuevo, los incidentes sin respaldo se copian solos.
 - Compiló bien en GitHub (v1.0.3). Falta probar en el celular real.
+
+## 2026-12-01 · OneDrive
+- Jorge pidió subir los vídeos a OneDrive cuando haya internet. Eligió: todo el viaje, solo por WiFi, cuenta personal.
+- Microsoft ya no deja registrar apps con cuenta personal sin un directorio de Azure, así que la subida la hace la app OneDrive (copia de seguridad de cámara, carpeta JATDrive, solo WiFi).
+- JAT Drive copia cada bloque terminado a Películas/JATDrive (respaldo fuera de la app) y limpia los de más de N días (por defecto 7).
