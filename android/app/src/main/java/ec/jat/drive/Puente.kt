@@ -1,17 +1,23 @@
 package ec.jat.drive
 
-import android.content.ContentValues
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
-import android.os.Environment
-import android.provider.MediaStore
+import android.os.PowerManager
+import android.provider.Settings
 import android.util.Base64
 import android.webkit.JavascriptInterface
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
 import java.io.OutputStream
 import java.util.UUID
 
 /**
  * Lo que la página (index.html) puede pedirle al celular:
- *  - Guardar archivos en Descargas/JATDrive (respaldo de clips y reportes).
+ *  - Iniciar / detener el grabador y marcar incidentes.
+ *  - Ver el viaje grabado y guardar archivos en Descargas/JATDrive.
  *  - Ver la versión y buscar/instalar actualizaciones desde GitHub.
  */
 class Puente(private val act: MainActivity) {
@@ -20,34 +26,120 @@ class Puente(private val act: MainActivity) {
 
     private val abiertos = HashMap<String, Abierto>()
 
-    // ---------- ARCHIVOS ----------
+    // ---------- GRABADOR ----------
+
+    @JavascriptInterface
+    fun startTrip(ajustes: String) {
+        act.runOnUiThread {
+            pedirSinRestriccionDeBateria()
+            act.soltarCamara()
+            val i = Intent(act, GrabadorService::class.java)
+                .setAction(GrabadorService.ACCION_INICIAR)
+                .putExtra(GrabadorService.EXTRA_AJUSTES, ajustes)
+            act.startForegroundService(i)
+            // La vista previa se conecta cuando el grabador abre la cámara
+            act.window.decorView.postDelayed({ GrabadorService.cambiarVista(act.vista.surfaceProvider) }, 800)
+        }
+    }
+
+    @JavascriptInterface
+    fun stopTrip() {
+        GrabadorService.activo?.detener()
+    }
+
+    @JavascriptInterface
+    fun markIncident() {
+        GrabadorService.activo?.marcarIncidente("Marcado manualmente", false)
+    }
+
+    @JavascriptInterface
+    fun status(): String {
+        val s = GrabadorService.activo ?: return JSONObject().put("recording", false).toString()
+        return s.estado().toString()
+    }
+
+    private fun viajeActual(): Viaje? {
+        GrabadorService.activo?.let { s -> try { return s.viaje } catch (_: Exception) {} }
+        val id = act.getSharedPreferences("jatdrive", Context.MODE_PRIVATE).getString("ultimo_viaje", null) ?: return null
+        return Viaje.cargar(File(GrabadorService.carpetaClips(act), id))
+    }
+
+    @JavascriptInterface
+    fun hasTrip(): Boolean = viajeActual()?.bloques?.any { it.archivo.isFile } == true
+
+    /** El viaje con las direcciones de sus vídeos para la pantalla de revisión. */
+    @JavascriptInterface
+    fun getTrip(): String {
+        val v = viajeActual() ?: return "null"
+        val j = v.json()
+        val lista = j.getJSONArray("bloques")
+        val salida = JSONArray()
+        for (i in 0 until lista.length()) {
+            val b = lista.getJSONObject(i)
+            if (!File(v.dir, b.getString("archivo")).isFile) continue
+            b.put("url", "https://appassets.androidplatform.net/clips/${v.id}/${b.getString("archivo")}")
+            salida.put(b)
+        }
+        j.put("bloques", salida)
+        return j.toString()
+    }
+
+    @JavascriptInterface
+    fun exportClip(id: Int): Boolean {
+        val v = viajeActual() ?: return false
+        val b = v.bloques.firstOrNull { it.id == id } ?: return false
+        val ok = Descargas.copiar(act, b.archivo, b.nombreDescarga(), "video/mp4")
+        if (ok) { b.exportado = true; if (GrabadorService.activo == null) v.guardar() }
+        return ok
+    }
+
+    @JavascriptInterface
+    fun exportIncidents(): Int {
+        val v = viajeActual() ?: return 0
+        var n = 0
+        v.bloques.filter { it.protegido && it.archivo.isFile }.forEach { b ->
+            if (Descargas.copiar(act, b.archivo, b.nombreDescarga(), "video/mp4")) { b.exportado = true; n++ }
+        }
+        if (GrabadorService.activo == null) v.guardar()
+        return n
+    }
+
+    @JavascriptInterface
+    fun exportReport(): Boolean {
+        val v = viajeActual() ?: return false
+        val uri = Descargas.texto(act, "JAT-Drive_reporte_${v.id}.json", v.json().toString(2), v.reporteUri)
+        if (uri != null) { v.reporteUri = uri; if (GrabadorService.activo == null) v.guardar() }
+        return uri != null
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun pedirSinRestriccionDeBateria() {
+        try {
+            val pm = act.getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (!pm.isIgnoringBatteryOptimizations(act.packageName)) {
+                act.startActivity(
+                    Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + act.packageName))
+                )
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    // ---------- ARCHIVOS (los usa la versión web dentro de la app) ----------
 
     @JavascriptInterface
     fun fileOpen(nombre: String, mime: String): String {
-        return try {
-            val valores = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, nombre)
-                put(MediaStore.Downloads.MIME_TYPE, mime)
-                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/JATDrive")
-                put(MediaStore.Downloads.IS_PENDING, 1)
-            }
-            val r = act.contentResolver
-            val uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, valores) ?: return ""
-            val salida = r.openOutputStream(uri) ?: return ""
-            val id = UUID.randomUUID().toString()
-            synchronized(abiertos) { abiertos[id] = Abierto(uri, salida) }
-            id
-        } catch (e: Exception) {
-            ""
-        }
+        val (uri, salida) = Descargas.abrir(act, nombre, mime) ?: return ""
+        val id = UUID.randomUUID().toString()
+        synchronized(abiertos) { abiertos[id] = Abierto(uri, salida) }
+        return id
     }
 
     @JavascriptInterface
     fun fileAppend(id: String, base64: String): Boolean {
         val a = synchronized(abiertos) { abiertos[id] } ?: return false
         return try {
-            a.salida.write(Base64.decode(base64, Base64.DEFAULT))
-            true
+            a.salida.write(Base64.decode(base64, Base64.DEFAULT)); true
         } catch (e: Exception) {
             false
         }
@@ -56,15 +148,8 @@ class Puente(private val act: MainActivity) {
     @JavascriptInterface
     fun fileClose(id: String): Boolean {
         val a = synchronized(abiertos) { abiertos.remove(id) } ?: return false
-        return try {
-            a.salida.flush()
-            a.salida.close()
-            val listo = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
-            act.contentResolver.update(a.uri, listo, null, null)
-            true
-        } catch (e: Exception) {
-            false
-        }
+        Descargas.cerrar(act, a.uri, a.salida)
+        return true
     }
 
     // ---------- ACTUALIZACIONES ----------
@@ -80,15 +165,5 @@ class Puente(private val act: MainActivity) {
     @JavascriptInterface
     fun installUpdate(url: String) {
         Actualizador.descargarEInstalar(act, url) { json -> act.avisarPagina("onUpdateProgress", json) }
-    }
-
-    @JavascriptInterface
-    fun vibrate(ms: Int) {
-        try {
-            @Suppress("DEPRECATION")
-            (act.getSystemService(android.content.Context.VIBRATOR_SERVICE) as android.os.Vibrator)
-                .vibrate(ms.toLong())
-        } catch (_: Exception) {
-        }
     }
 }

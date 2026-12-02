@@ -438,6 +438,12 @@
             box-shadow: 0 0 12px var(--danger);
         }
 
+        /* APP ANDROID: la cámara nativa se ve detrás de la página */
+        body.app { background: transparent; }
+        body.app .camera-container { background: transparent; }
+        body.app #livePreview, body.app #camPlaceholder { display: none !important; }
+        body.app #reviewView { background: var(--bg-dark); }
+
         /* AJUSTES / MODAL */
         .modal-bg {
             position: fixed;
@@ -996,6 +1002,7 @@
         }
 
         async function refreshLastTripButton() {
+            if (IS_APP) { btnOpenLast.disabled = isRecording || !JATAndroid.hasTrip(); return; }
             const meta = loadTripMeta();
             if (!meta) { btnOpenLast.disabled = videoBlocks.length === 0; return; }
             const recs = (await DB.all()) || [];
@@ -1197,11 +1204,15 @@
 
         // --- 2. GESTIÓN DE BLOQUES DE GRABACIÓN ---
         btnToggleRecord.addEventListener('click', () => {
+            if (IS_APP) { if (!isRecording) appStartTrip(); else appStopTrip(); return; }
             if (!isRecording) startTrip();
             else stopTrip();
         });
 
-        btnMarkIncident.addEventListener('click', () => triggerIncident("Marcado manualmente", false));
+        btnMarkIncident.addEventListener('click', () => {
+            if (IS_APP) { appMarkIncident(); return; }
+            triggerIncident("Marcado manualmente", false);
+        });
 
         async function startTrip() {
             if (!mediaStream) {
@@ -1531,7 +1542,7 @@
 
             drawBlockOnMap(b);
             const ctrl = $('btnDownloadIncidents');
-            const nProt = videoBlocks.filter(x => x.protected && x.blob).length;
+            const nProt = videoBlocks.filter(x => x.protected && (x.blob || x.fromApp)).length;
             ctrl.disabled = nProt === 0;
             ctrl.textContent = `⚠️ Incid. (${nProt})`;
         }
@@ -1649,11 +1660,20 @@
         }
 
         $('btnDownloadJson').addEventListener('click', () => {
+            if (IS_APP) { toast(JATAndroid.exportReport() ? '💾 Reporte guardado en Descargas/JATDrive' : '⚠️ No se pudo guardar'); return; }
             downloadBlob(buildReportBlob(), `JAT-Drive_reporte_${tripId}.json`);
         });
 
         $('btnDownloadVideo').addEventListener('click', () => {
             const b = videoBlocks[selectedBlockIndex];
+            if (IS_APP && b) {
+                if (JATAndroid.exportClip(b.id)) {
+                    b.savedToFile = true;
+                    $('btnDownloadVideo').textContent = 'Bajar otra vez';
+                    toast(`💾 Clip B${b.id} guardado en Descargas/JATDrive`);
+                } else toast('⚠️ No se pudo guardar el clip');
+                return;
+            }
             if (!b || !b.blob) return;
             downloadBlob(b.blob, clipFileName(b));
             b.savedToFile = true;
@@ -1662,6 +1682,11 @@
         });
 
         $('btnDownloadIncidents').addEventListener('click', () => {
+            if (IS_APP) {
+                const n = JATAndroid.exportIncidents();
+                toast(n ? `💾 ${n} clip(s) de incidente guardados en Descargas/JATDrive` : 'No hay clips de incidente');
+                return;
+            }
             const prot = videoBlocks.filter(b => b.protected && b.blob);
             prot.forEach((b, i) => setTimeout(() => {
                 downloadBlob(b.blob, clipFileName(b));
@@ -1681,6 +1706,12 @@
         });
 
         btnOpenLast.addEventListener('click', async () => {
+            if (IS_APP) {
+                if (!loadTripFromApp()) { toast('No hay viaje guardado.'); return; }
+                statusBadge.textContent = 'REVISIÓN';
+                openReview();
+                return;
+            }
             if (!videoBlocks.some(b => b.blobUrl)) {
                 const ok = await restoreLastTrip();
                 if (!ok) { toast('No hay viaje guardado.'); return; }
@@ -1698,7 +1729,10 @@
             $('setAutoSave').checked = settings.autoSaveIncidents;
             $('setAudio').checked = settings.recordAudio;
             const lock = isRecording;
-            ['setBlockDuration', 'setBurnHud', 'setAudio'].forEach(id => $(id).disabled = lock);
+            const lockIds = IS_APP
+                ? ['setBlockDuration', 'setMaxBlocks', 'setSensitivity', 'setBurnHud', 'setAutoSave', 'setAudio']
+                : ['setBlockDuration', 'setBurnHud', 'setAudio'];
+            lockIds.forEach(id => $(id).disabled = lock);
             showStorageInfo();
             if (IS_APP) {
                 $('updateSection').style.display = 'block';
@@ -1730,6 +1764,105 @@
         });
 
         $('btnRetryCam').addEventListener('click', initCamera);
+
+        // --- 5b. GRABADOR NATIVO (app Android: graba aunque se apague la pantalla) ---
+        let appPoll = null;
+        let appStopping = false;
+
+        function appSetRecordingUi(on) {
+            isRecording = on;
+            btnToggleRecord.classList.toggle('is-recording', on);
+            btnMarkIncident.disabled = !on;
+            btnOpenLast.disabled = on;
+            statusBadge.classList.toggle('recording', on);
+            statusBadge.textContent = on ? 'GRABANDO' : 'LISTO';
+        }
+
+        function appStartTrip() {
+            appStopping = false;
+            JATAndroid.startTrip(JSON.stringify(settings));
+            appSetRecordingUi(true);
+            liveTimerEl.textContent = '00:00';
+            $('hudDistance').textContent = '0.0 km';
+            appStartPolling();
+        }
+
+        function appStopTrip() {
+            appStopping = true;
+            statusBadge.textContent = 'GUARDANDO…';
+            statusBadge.classList.remove('recording');
+            btnMarkIncident.disabled = true;
+            JATAndroid.stopTrip();
+        }
+
+        function appMarkIncident() {
+            JATAndroid.markIncident();
+            incidentFlash.textContent = '⚠️ INCIDENTE PROTEGIDO';
+            incidentFlash.style.display = 'flex';
+            setTimeout(() => { incidentFlash.style.display = 'none'; }, 2000);
+        }
+
+        function appStartPolling() {
+            clearInterval(appPoll);
+            appPoll = setInterval(appTick, 1000);
+            appTick();
+        }
+
+        function appTick() {
+            let st;
+            try { st = JSON.parse(JATAndroid.status()); } catch (e) { return; }
+            if (st.recording) {
+                if (!isRecording) appSetRecordingUi(true);
+                if (st.stopping) { statusBadge.textContent = 'GUARDANDO…'; statusBadge.classList.remove('recording'); }
+                liveTimerEl.textContent = formatDuration(st.elapsedMs || 0);
+                liveSpeedEl.textContent = st.speed || 0;
+                gpsAccuracyEl.textContent = st.accuracy >= 0 ? `GPS: ±${st.accuracy}m` : 'GPS: Buscando...';
+                blockBadge.textContent = `BLOQUE ${st.block || 1}`;
+                $('hudDistance').textContent = `${(st.distance || 0).toFixed(1)} km`;
+                const hud = $('hudIncidents');
+                hud.textContent = `⚠️ ${st.incidents || 0}`;
+                hud.style.display = st.incidents ? 'block' : 'none';
+                if (st.flash && incidentFlash.style.display !== 'flex') {
+                    incidentFlash.textContent = '⚠️ INCIDENTE PROTEGIDO';
+                    incidentFlash.style.display = 'flex';
+                    setTimeout(() => { incidentFlash.style.display = 'none'; }, 2000);
+                }
+            } else if (isRecording) {
+                // El viaje terminó (desde la app o desde la notificación)
+                clearInterval(appPoll);
+                appSetRecordingUi(false);
+                appStopping = false;
+                if (loadTripFromApp()) { statusBadge.textContent = 'REVISIÓN'; openReview(); }
+                refreshLastTripButton();
+            } else {
+                clearInterval(appPoll);
+            }
+        }
+
+        function loadTripFromApp() {
+            let t;
+            try { t = JSON.parse(JATAndroid.getTrip()); } catch (e) { return false; }
+            if (!t || !t.bloques || !t.bloques.length) return false;
+            tripId = t.tripId;
+            tripStartTime = new Date(t.inicio).getTime();
+            tripEndIso = t.fin;
+            totalDistanceKm = t.distancia_km || 0;
+            maxSpeedKmh = t.velocidad_max_kmh || 0;
+            tripRoute = t.ruta_completa || [];
+            videoBlocks = t.bloques.map(b => ({
+                id: b.id,
+                blob: null,
+                blobUrl: b.url,
+                fromApp: true,
+                mimeType: 'video/mp4',
+                startTimeIso: b.inicio,
+                telemetry: b.telemetria || [],
+                incidents: b.incidentes || [],
+                protected: b.protegido,
+                savedToFile: b.exportado
+            }));
+            return true;
+        }
 
         // --- 6. ACTUALIZACIONES (solo en la app Android) ---
         let pendingUpdate = null;
@@ -1823,9 +1956,14 @@
         });
 
         // --- INICIO ---
-        initCamera();
-        initGps();
-        initMotion();
+        if (IS_APP) {
+            document.body.classList.add('app');
+            appStartPolling(); // por si el grabador ya estaba grabando
+        } else {
+            initCamera();
+            initGps();
+            initMotion();
+        }
         refreshLastTripButton();
         if (IS_APP) $('appVersionLabel').textContent = 'v' + JATAndroid.appVersion();
         if (IS_APP && settings.autoUpdate) setTimeout(() => checkForUpdate(false), 3000);
