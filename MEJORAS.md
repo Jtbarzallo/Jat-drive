@@ -23,8 +23,18 @@
 - [x] Archivos de respaldo en Descargas/JATDrive.
 - [x] Pantalla siempre encendida mientras la app está abierta; botón atrás cierra ventanas / vuelve a la cámara.
 
+## Hechas (v1.0.3 — 2026-12-01)
+- [x] Graba todo el viaje sin detenerse: grabador propio de Android (CameraX) con notificación fija.
+- [x] Sigue con la pantalla apagada o usando otra app; botón atrás deja la app grabando en segundo plano.
+- [x] Notificación con botones ⚠️ INCIDENTE y ⏹ DETENER.
+- [x] Si Android o la cámara cortan la grabación, se retoma sola en un bloque nuevo.
+- [x] El bloque siguiente empieza enseguida (sin esperar a que se guarde el anterior).
+- [x] Sello de fecha/hora/velocidad/GPS dibujado por Android dentro del vídeo (MP4).
+- [x] Pide quitar la restricción de batería para que Xiaomi no cierre la grabación.
+- [x] Revisión de clips MP4 con adelantar/retroceder.
+
 ## Pendientes / ideas
-- [ ] Grabar con la pantalla apagada (servicio en segundo plano).
+- [ ] Confirmar en el Redmi que el sello sale derecho en vertical y horizontal.
 - [ ] Mapa sin internet (guardar mapas de Cuenca).
 - [ ] Botón para importar un reporte JSON y verlo en el mapa.
 - [ ] Exportar ruta como GPX (Google Earth).

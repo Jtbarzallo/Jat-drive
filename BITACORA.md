@@ -13,3 +13,10 @@
 - GitHub Actions compila `JATDrive.apk` en cada cambio y lo publica en Releases (versión v1.0.N).
 - Actualizador: consulta el último Release de GitHub, muestra las novedades, descarga y abre el instalador.
 - Respaldo: en la app los clips de incidente y el reporte se guardan en `Descargas/JATDrive`.
+
+## 2026-12-01 · v1.0.3 — grabación continua
+- Jorge pidió que grabe sin detenerse durante todo el viaje.
+- La grabación pasó a un servicio de Android (`GrabadorService`) con notificación fija: sigue con la pantalla apagada.
+- La página queda encima de la vista previa de la cámara; la revisión carga los MP4 del viaje.
+- Respaldo: clips de incidente y reporte del viaje se copian a `Descargas/JATDrive`; el reporte se reescribe en cada incidente y al terminar. Antes de empezar un viaje nuevo, los incidentes sin respaldo se copian solos.
+- Compiló bien en GitHub (v1.0.3). Falta probar en el celular real.
