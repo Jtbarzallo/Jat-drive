@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
     lateinit var vista: PreviewView
     private var paginaCargada = false
     private var previaPropia: Preview? = null
+    lateinit var servidor: ServidorClips
 
     private val permisos = buildList {
         add(Manifest.permission.CAMERA)
@@ -53,6 +54,8 @@ class MainActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.statusBarColor = Color.parseColor("#121721")
         window.navigationBarColor = Color.parseColor("#121721")
+
+        servidor = ServidorClips(GrabadorService.carpetaClips(this))
 
         val cargador = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -75,10 +78,6 @@ class MainActivity : ComponentActivity() {
 
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
-                    val ruta = r.url.path ?: ""
-                    if (r.url.host == "appassets.androidplatform.net" && ruta.startsWith("/clips/")) {
-                        return servirClip(ruta.removePrefix("/clips/"), r.requestHeaders)
-                    }
                     return cargador.shouldInterceptRequest(r.url)
                 }
             }
@@ -157,54 +156,6 @@ class MainActivity : ComponentActivity() {
         previaPropia = null
     }
 
-    /** Sirve los vídeos del viaje a la página, con soporte para adelantar (Range). */
-    private fun servirClip(rel: String, cabeceras: Map<String, String>): WebResourceResponse {
-        val vacio = WebResourceResponse("text/plain", "utf-8", 404, "Not Found", mapOf(), ByteArrayInputStream(ByteArray(0)))
-        return try {
-            val base = GrabadorService.carpetaClips(this).canonicalFile
-            val f = File(base, rel).canonicalFile
-            if (!f.path.startsWith(base.path + File.separator) || !f.isFile) return vacio
-            val largo = f.length()
-            val rango = cabeceras.entries.firstOrNull { it.key.equals("Range", true) }?.value
-            var desde = 0L
-            var hasta = largo - 1
-            if (rango != null && rango.startsWith("bytes=")) {
-                val p = rango.removePrefix("bytes=").split("-")
-                desde = p.getOrNull(0)?.toLongOrNull() ?: 0L
-                p.getOrNull(1)?.toLongOrNull()?.let { hasta = minOf(it, largo - 1) }
-            }
-            if (desde > hasta) desde = 0L
-            val cuantos = hasta - desde + 1
-            val raf = RandomAccessFile(f, "r").apply { seek(desde) }
-            val flujo = object : InputStream() {
-                var quedan = cuantos
-                override fun read(): Int {
-                    if (quedan <= 0) return -1
-                    val b = raf.read(); if (b >= 0) quedan--; return b
-                }
-                override fun read(b: ByteArray, off: Int, len: Int): Int {
-                    if (quedan <= 0) return -1
-                    val n = raf.read(b, off, minOf(len.toLong(), quedan).toInt())
-                    if (n > 0) quedan -= n
-                    return n
-                }
-                override fun close() { raf.close() }
-            }
-            val cab = mutableMapOf(
-                "Accept-Ranges" to "bytes",
-                "Content-Length" to cuantos.toString(),
-                "Cache-Control" to "no-cache"
-            )
-            if (rango != null) {
-                cab["Content-Range"] = "bytes $desde-$hasta/$largo"
-                WebResourceResponse("video/mp4", null, 206, "Partial Content", cab, flujo)
-            } else {
-                WebResourceResponse("video/mp4", null, 200, "OK", cab, flujo)
-            }
-        } catch (e: Exception) {
-            vacio
-        }
-    }
 
     /** Envía un texto (JSON) a una función de la página. */
     fun avisarPagina(funcion: String, json: String) {
@@ -237,6 +188,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        servidor.cerrar()
         if (GrabadorService.alTerminar != null) GrabadorService.alTerminar = null
         super.onDestroy()
     }

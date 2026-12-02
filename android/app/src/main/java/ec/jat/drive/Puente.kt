@@ -77,11 +77,29 @@ class Puente(private val act: MainActivity) {
         for (i in 0 until lista.length()) {
             val b = lista.getJSONObject(i)
             if (!File(v.dir, b.getString("archivo")).isFile) continue
-            b.put("url", "https://appassets.androidplatform.net/clips/${v.id}/${b.getString("archivo")}")
+            b.put("url", act.servidor.prefijo + "${v.id}/${b.getString("archivo")}")
             salida.put(b)
         }
         j.put("bloques", salida)
         return j.toString()
+    }
+
+    /** Abre el clip en el reproductor de vídeo del celular. */
+    @JavascriptInterface
+    fun openClipExternal(id: Int): Boolean {
+        val v = viajeActual() ?: return false
+        val b = v.bloques.firstOrNull { it.id == id } ?: return false
+        if (!b.archivo.isFile) return false
+        return try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(act, act.packageName + ".archivos", b.archivo)
+            val i = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "video/mp4")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            act.startActivity(Intent.createChooser(i, "Abrir clip B$id").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (e: Exception) {
+            false
+        }
     }
 
     @JavascriptInterface

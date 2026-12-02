@@ -25,3 +25,7 @@
 - Jorge pidió subir los vídeos a OneDrive cuando haya internet. Eligió: todo el viaje, solo por WiFi, cuenta personal.
 - Microsoft ya no deja registrar apps con cuenta personal sin un directorio de Azure, así que la subida la hace la app OneDrive (copia de seguridad de cámara, carpeta JATDrive, solo WiFi).
 - JAT Drive copia cada bloque terminado a Películas/JATDrive (respaldo fuera de la app) y limpia los de más de N días (por defecto 7).
+
+## 2026-12-02 · v1.0.5
+- Primera prueba real de Jorge: grabó 4 bloques de 5 min, ruta y distancia bien, clip guardado en Descargas/JATDrive. El vídeo no se reproducía dentro de la app.
+- Arreglo: servidor interno de clips (solo 127.0.0.1, con clave aleatoria) con soporte para adelantar; botón para abrir el clip en el reproductor del celular; mensaje si un clip no se puede ver.

@@ -38,6 +38,11 @@
 - [x] Ajuste: borrar del celular los vídeos de Películas/JATDrive después de 3/7/15/30 días o nunca.
 - [x] El bucle no borra un bloque hasta que esté copiado a Películas/JATDrive.
 
+## Hechas (v1.0.5 — 2026-12-02)
+- [x] Arreglo: los clips no se reproducían en la revisión (ahora se sirven con un servidor interno 127.0.0.1 con clave).
+- [x] Botón "▶ Abrir en reproductor" para ver el clip en el reproductor del celular.
+- [x] En revisión, la etiqueta de arriba muestra cuántos clips hay.
+
 ## Pendientes / ideas
 - [ ] Subida directa a OneDrive desde JAT Drive (necesita registrar la app en Microsoft/Azure).
 - [ ] Confirmar en el Redmi que el sello sale derecho en vertical y horizontal.
