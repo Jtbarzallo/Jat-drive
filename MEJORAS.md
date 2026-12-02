@@ -33,7 +33,7 @@
 - [x] Pide quitar la restricción de batería para que Xiaomi no cierre la grabación.
 - [x] Revisión de clips MP4 con adelantar/retroceder.
 
-## Hechas (v1.0.5 — 2026-12-01)
+## Hechas (v1.0.4 — 2026-12-01)
 - [x] Todo el viaje se guarda en Películas/JATDrive; la app OneDrive lo sube sola por WiFi (copia de seguridad de cámara → carpetas del dispositivo).
 - [x] Ajuste: borrar del celular los vídeos de Películas/JATDrive después de 3/7/15/30 días o nunca.
 - [x] El bucle no borra un bloque hasta que esté copiado a Películas/JATDrive.
