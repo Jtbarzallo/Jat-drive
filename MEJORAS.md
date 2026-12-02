@@ -17,8 +17,14 @@
 - [x] Lista de incidentes del clip (tocar = saltar 5 s antes del incidente).
 - [x] Texto más grande; firma JanOceans en Ajustes.
 
+## Hechas (v1.0.x app — 2026-12-01)
+- [x] App Android (APK) que se compila sola en GitHub y se publica en Releases.
+- [x] Actualizaciones: busca versión nueva al abrir (se puede apagar), botón "Buscar actualización ahora", ventana con novedades y barra de descarga; instala con un toque.
+- [x] Archivos de respaldo en Descargas/JATDrive.
+- [x] Pantalla siempre encendida mientras la app está abierta; botón atrás cierra ventanas / vuelve a la cámara.
+
 ## Pendientes / ideas
-- [ ] Convertir a app Android (APK) para grabar con pantalla apagada.
+- [ ] Grabar con la pantalla apagada (servicio en segundo plano).
 - [ ] Mapa sin internet (guardar mapas de Cuenca).
 - [ ] Botón para importar un reporte JSON y verlo en el mapa.
 - [ ] Exportar ruta como GPX (Google Earth).

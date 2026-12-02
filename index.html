@@ -665,6 +665,16 @@
                 <input type="checkbox" id="setAudio">
             </div>
 
+            <div id="updateSection" style="display:none; padding:12px 0; border-bottom:1px solid var(--border);">
+                <div style="font-size:0.95rem; font-weight:700;">🔄 Actualizaciones<small id="updVersion" style="display:block; color:var(--text-muted); font-weight:500; font-size:0.78rem; margin-top:2px;"></small></div>
+                <div class="setting" style="border:none; padding:10px 0;">
+                    <div>Buscar al abrir la app<small>Avisa cuando haya una versión nueva</small></div>
+                    <input type="checkbox" id="setAutoUpdate">
+                </div>
+                <button id="btnCheckUpdate" class="btn" style="width:100%;">Buscar actualización ahora</button>
+                <div id="updStatus" class="storage-info"></div>
+            </div>
+
             <div id="storageInfo" class="storage-info"></div>
 
             <button id="btnCloseSettings" class="btn btn-primary" style="width:100%; margin-top:14px;">Guardar y cerrar</button>
@@ -676,7 +686,28 @@
                 </svg>
                 <div class="logo"><b>Jan</b>Oceans</div>
                 JAT – Jorge Andrés Toledo · Cuenca, Ecuador · diciembre 2026<br>
-                <b>JAT Drive</b> v1.0
+                <b>JAT Drive</b> <span id="appVersionLabel">v1.0 (web)</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- NUEVA VERSIÓN -->
+    <div id="updateModal" class="modal-bg">
+        <div class="modal">
+            <h2>🔄 Nueva versión de <b>JAT Drive</b></h2>
+            <div style="font-size:1rem; margin-bottom:10px;">
+                Tienes la <b id="updFrom"></b> → nueva <b id="updTo" style="color:var(--success);"></b>
+            </div>
+            <div id="updNotes" style="background:#0d1118; border:1px solid var(--border); border-radius:10px; padding:10px; font-size:0.88rem; white-space:pre-wrap; max-height:30dvh; overflow-y:auto; color:var(--text-muted);"></div>
+            <div id="updProgressBox" style="display:none; margin-top:12px;">
+                <div style="height:14px; background:#1e2636; border-radius:8px; overflow:hidden;">
+                    <div id="updBar" style="height:100%; width:0%; background:var(--accent); transition:width .3s;"></div>
+                </div>
+                <div id="updProgressText" style="margin-top:6px; font-size:0.9rem; font-weight:700;"></div>
+            </div>
+            <div style="display:flex; gap:8px; margin-top:14px;">
+                <button id="btnUpdLater" class="btn">Después</button>
+                <button id="btnUpdNow" class="btn btn-primary">Actualizar ahora</button>
             </div>
         </div>
     </div>
@@ -696,8 +727,10 @@
             gForceThreshold: 22,     // Umbral de sacudida/frenazo brusco (m/s²). 0 = apagado
             burnHud: true,           // Sello de fecha/hora/velocidad dentro del vídeo
             autoSaveIncidents: true, // Descargar clips protegidos como archivo
-            recordAudio: true
+            recordAudio: true,
+            autoUpdate: true         // Buscar actualización al abrir la app
         };
+        const IS_APP = typeof window.JATAndroid !== 'undefined';
         const INCIDENT_COOLDOWN_MS = 8000;   // Evita marcar 20 incidentes por un solo bache
         const PRE_PROTECT_MS = 30000;        // Si el incidente ocurre al inicio del bloque, protege también el anterior
         const POST_PROTECT_MS = 20000;       // Si ocurre al final del bloque, protege también el siguiente
@@ -803,7 +836,12 @@
             toastTimer = setTimeout(() => { t.style.display = 'none'; }, ms);
         }
 
+        let saveQueue = Promise.resolve();
         function downloadBlob(blob, filename) {
+            if (IS_APP) {
+                saveQueue = saveQueue.then(() => saveToPhone(blob, filename)).catch(() => {});
+                return;
+            }
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
@@ -812,6 +850,25 @@
             a.click();
             a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 10000);
+        }
+
+        async function saveToPhone(blob, filename) {
+            const id = JATAndroid.fileOpen(filename, blob.type || 'application/octet-stream');
+            if (!id) { toast('⚠️ No se pudo guardar ' + filename, 4000); return; }
+            const CHUNK = 768 * 1024;
+            for (let o = 0; o < blob.size; o += CHUNK) {
+                const buf = new Uint8Array(await blob.slice(o, o + CHUNK).arrayBuffer());
+                let bin = '';
+                for (let i = 0; i < buf.length; i += 32768) {
+                    bin += String.fromCharCode.apply(null, buf.subarray(i, i + 32768));
+                }
+                if (!JATAndroid.fileAppend(id, btoa(bin))) {
+                    JATAndroid.fileClose(id);
+                    toast('⚠️ Error al guardar ' + filename, 4000);
+                    return;
+                }
+            }
+            JATAndroid.fileClose(id);
         }
 
         function pickMimeType() {
@@ -1356,7 +1413,7 @@
             if (!settings.autoSaveIncidents || !b.blob || b.savedToFile) return;
             downloadBlob(b.blob, clipFileName(b));
             b.savedToFile = true;
-            toast(`💾 Clip de incidente B${b.id} guardado en Descargas`);
+            toast(`💾 Clip de incidente B${b.id} guardado en ${IS_APP ? 'Descargas/JATDrive' : 'Descargas'}`);
         }
 
         function updateTimer() {
@@ -1643,6 +1700,11 @@
             const lock = isRecording;
             ['setBlockDuration', 'setBurnHud', 'setAudio'].forEach(id => $(id).disabled = lock);
             showStorageInfo();
+            if (IS_APP) {
+                $('updateSection').style.display = 'block';
+                $('setAutoUpdate').checked = settings.autoUpdate;
+                $('updVersion').textContent = `Versión instalada: ${JATAndroid.appVersion()}`;
+            }
             $('settingsModal').classList.add('open');
         }
 
@@ -1656,6 +1718,7 @@
             settings.burnHud = $('setBurnHud').checked;
             settings.autoSaveIncidents = $('setAutoSave').checked;
             settings.recordAudio = $('setAudio').checked;
+            if (IS_APP) settings.autoUpdate = $('setAutoUpdate').checked;
             saveSettings();
             $('settingsModal').classList.remove('open');
             if (!isRecording && audioBefore !== settings.recordAudio) initCamera();
@@ -1668,7 +1731,77 @@
 
         $('btnRetryCam').addEventListener('click', initCamera);
 
-        // --- 6. PROTECCIONES ---
+        // --- 6. ACTUALIZACIONES (solo en la app Android) ---
+        let pendingUpdate = null;
+        let manualCheck = false;
+
+        function checkForUpdate(manual) {
+            if (!IS_APP) return;
+            manualCheck = manual;
+            if (manual) $('updStatus').textContent = 'Buscando…';
+            JATAndroid.checkUpdate();
+        }
+
+        window.onUpdateResult = (txt) => {
+            let r;
+            try { r = JSON.parse(txt); } catch (e) { return; }
+            if (!r.ok) {
+                if (manualCheck) $('updStatus').textContent = '⚠️ Sin internet o GitHub no responde. Intenta otra vez.';
+                return;
+            }
+            if (!r.hay) {
+                if (manualCheck) $('updStatus').textContent = `✅ Ya tienes la última versión (${r.actual}).`;
+                return;
+            }
+            pendingUpdate = r;
+            if (manualCheck) $('updStatus').textContent = `Hay una versión nueva: ${r.nueva}`;
+            if (isRecording) {
+                toast(`🔄 Hay una versión nueva (${r.nueva}). Actualiza al terminar el viaje.`, 5000);
+                return;
+            }
+            $('updFrom').textContent = r.actual;
+            $('updTo').textContent = r.nueva;
+            $('updNotes').textContent = (r.notas || 'Mejoras y correcciones.').trim();
+            $('updProgressBox').style.display = 'none';
+            $('btnUpdNow').disabled = false;
+            $('settingsModal').classList.remove('open');
+            $('updateModal').classList.add('open');
+        };
+
+        window.onUpdateProgress = (txt) => {
+            let p;
+            try { p = JSON.parse(txt); } catch (e) { return; }
+            $('updProgressBox').style.display = 'block';
+            $('updBar').style.width = p.pct + '%';
+            const msg = {
+                permiso: 'Android pide permiso: activa "Permitir de esta fuente" para JAT Drive, vuelve y toca otra vez "Actualizar ahora".',
+                descargando: `Descargando… ${p.pct}%`,
+                instalando: 'Listo. Toca "Actualizar" en la ventana de Android.',
+                error: '⚠️ Falló la descarga. Revisa el internet e intenta otra vez.'
+            }[p.estado] || '';
+            $('updProgressText').textContent = msg;
+            if (p.estado !== 'descargando') $('btnUpdNow').disabled = false;
+        };
+
+        $('btnCheckUpdate').addEventListener('click', () => checkForUpdate(true));
+        $('btnUpdLater').addEventListener('click', () => $('updateModal').classList.remove('open'));
+        $('btnUpdNow').addEventListener('click', () => {
+            if (!pendingUpdate) return;
+            if (isRecording) { toast('Detén la grabación antes de actualizar.'); return; }
+            $('btnUpdNow').disabled = true;
+            JATAndroid.installUpdate(pendingUpdate.url);
+        });
+
+        // Botón "atrás" del celular (lo llama la app Android)
+        window.jatBack = () => {
+            if ($('updateModal').classList.contains('open')) { $('updateModal').classList.remove('open'); return true; }
+            if ($('settingsModal').classList.contains('open')) { $('settingsModal').classList.remove('open'); return true; }
+            if (reviewView.classList.contains('active')) { $('btnNewTrip').click(); return true; }
+            if (isRecording) { toast('Detén la grabación antes de salir.'); return true; }
+            return false;
+        };
+
+        // --- 7. PROTECCIONES ---
         window.addEventListener('beforeunload', (e) => {
             if (isRecording) {
                 saveTripMeta();
@@ -1694,6 +1827,8 @@
         initGps();
         initMotion();
         refreshLastTripButton();
+        if (IS_APP) $('appVersionLabel').textContent = 'v' + JATAndroid.appVersion();
+        if (IS_APP && settings.autoUpdate) setTimeout(() => checkForUpdate(false), 3000);
     </script>
 </body>
 </html>
