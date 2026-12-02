@@ -1,0 +1,1699 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#090c10">
+    <title>JAT Drive - DashCam de Seguridad Vial</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <style>
+        :root {
+            --bg-dark: #090c10;
+            --panel-bg: #121721;
+            --accent: #00e5ff;
+            --danger: #ff3b30;
+            --warning: #ff9500;
+            --success: #34c759;
+            --green: #2ecc71;
+            --text-main: #f0f4f8;
+            --text-muted: #9fb0c8;
+            --border: #232d3f;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        header {
+            background-color: var(--panel-bg);
+            padding: 8px 12px;
+            height: 52px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            z-index: 10;
+            gap: 8px;
+        }
+
+        .brand {
+            font-weight: 900;
+            font-size: 1.15rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+
+        .badges {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .status-badge {
+            font-size: 0.78rem;
+            padding: 5px 10px;
+            border-radius: 20px;
+            background: #1e2636;
+            color: var(--text-muted);
+            font-weight: 800;
+            white-space: nowrap;
+        }
+
+        .status-badge.recording {
+            background: rgba(255, 59, 48, 0.2);
+            color: var(--danger);
+            border: 1px solid var(--danger);
+            animation: pulse 1.5s infinite;
+        }
+
+        .icon-btn {
+            background: #1e2636;
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            border-radius: 10px;
+            width: 38px;
+            height: 36px;
+            font-size: 1.1rem;
+            cursor: pointer;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.4; }
+            100% { opacity: 1; }
+        }
+
+        .view {
+            flex: 1;
+            display: none;
+            flex-direction: column;
+            min-height: 0;
+        }
+
+        .view.active { display: flex; }
+
+        /* VISTA 1: GRABACIÓN */
+        .camera-container {
+            position: relative;
+            flex: 1;
+            background: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        video#livePreview {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .cam-placeholder {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 14px;
+            text-align: center;
+            padding: 20px;
+            color: var(--text-muted);
+            font-size: 1rem;
+        }
+
+        .hud-overlay {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            right: 12px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+        }
+
+        .hud-card {
+            background: rgba(9, 12, 16, 0.78);
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 8px 12px;
+            border-radius: 10px;
+            min-width: 100px;
+        }
+
+        .hud-value {
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--accent);
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .hud-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            margin-top: 4px;
+            font-weight: 700;
+        }
+
+        .hud-bottom {
+            position: absolute;
+            left: 12px;
+            right: 12px;
+            bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            gap: 8px;
+        }
+
+        .hud-chip {
+            background: rgba(9, 12, 16, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 8px;
+            padding: 5px 10px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .hud-chip.warn { color: var(--warning); border-color: var(--warning); }
+
+        .incident-flash {
+            position: absolute;
+            inset: 0;
+            border: 8px solid var(--warning);
+            background: rgba(255, 149, 0, 0.25);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.6rem;
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 0 2px 8px #000;
+            pointer-events: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .controls-bar {
+            background-color: var(--panel-bg);
+            padding: 12px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            border-top: 1px solid var(--border);
+        }
+
+        .btn-record {
+            width: 68px;
+            height: 68px;
+            border-radius: 50%;
+            border: 4px solid #fff;
+            background: var(--danger);
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: all 0.2s ease;
+        }
+
+        .btn-record.is-recording {
+            border-radius: 14px;
+            transform: scale(0.9);
+        }
+
+        .btn-incident {
+            flex: 1;
+            height: 68px;
+            border-radius: 14px;
+            border: 2px solid var(--warning);
+            background: rgba(255, 149, 0, 0.15);
+            color: var(--warning);
+            font-size: 1.15rem;
+            font-weight: 900;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-incident:disabled { opacity: 0.35; cursor: not-allowed; }
+
+        .btn-incident:active:not(:disabled) {
+            background: var(--warning);
+            color: #000;
+        }
+
+        .btn-side {
+            width: 58px;
+            height: 68px;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            background: #1e2636;
+            color: var(--text-main);
+            font-size: 0.72rem;
+            font-weight: 800;
+            cursor: pointer;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 2px;
+        }
+
+        .btn-side span { font-size: 1.4rem; }
+        .btn-side:disabled { opacity: 0.35; }
+
+        /* VISTA 2: REVISIÓN */
+        .clip-selector {
+            display: flex;
+            gap: 6px;
+            padding: 8px 12px;
+            background: #0d1118;
+            overflow-x: auto;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .clip-tab {
+            padding: 8px 12px;
+            border-radius: 8px;
+            background: #1a2230;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            font-weight: 700;
+            border: 1px solid var(--border);
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        .clip-tab.active { background: var(--accent); color: #000; border-color: var(--accent); }
+        .clip-tab.protected { border-color: var(--warning); color: var(--warning); }
+        .clip-tab.protected.active { background: var(--warning); color: #000; }
+
+        .playback-video-box {
+            height: 34%;
+            background: #000;
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        video#recordedVideo {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .incident-list {
+            display: flex;
+            gap: 6px;
+            padding: 6px 12px;
+            background: #0d1118;
+            overflow-x: auto;
+            flex-shrink: 0;
+        }
+
+        .incident-list:empty { display: none; }
+
+        .incident-chip {
+            padding: 6px 10px;
+            border-radius: 8px;
+            background: rgba(255, 59, 48, 0.15);
+            border: 1px solid var(--danger);
+            color: #ffb3ae;
+            font-size: 0.8rem;
+            font-weight: 700;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        .stats-strip {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            background: var(--panel-bg);
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            padding: 6px 4px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+
+        .stat-item span {
+            display: block;
+            font-size: 1rem;
+            font-weight: 800;
+            color: var(--accent);
+        }
+
+        .stat-item small {
+            font-size: 0.68rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            font-weight: 700;
+        }
+
+        #map {
+            flex: 1;
+            width: 100%;
+            z-index: 1;
+            min-height: 120px;
+            background: #0d1118;
+        }
+
+        .map-empty {
+            flex: 1;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            color: var(--text-muted);
+            text-align: center;
+            padding: 20px;
+        }
+
+        .action-bar {
+            background: var(--panel-bg);
+            padding: 10px 12px;
+            display: flex;
+            gap: 8px;
+            border-top: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 12px 6px;
+            border-radius: 10px;
+            font-weight: 800;
+            font-size: 0.85rem;
+            cursor: pointer;
+            background: #1e2636;
+            color: var(--text-main);
+            border: 1px solid var(--border);
+        }
+
+        .btn-primary { background: var(--accent); color: #000; border: none; }
+        .btn-warn { background: var(--warning); color: #000; border: none; }
+
+        .car-marker {
+            background: var(--accent);
+            border: 3px solid #fff;
+            border-radius: 50%;
+            box-shadow: 0 0 12px var(--accent);
+        }
+
+        .incident-pin {
+            background: var(--danger);
+            border: 2px solid #fff;
+            border-radius: 50%;
+            color: #fff;
+            font-weight: 900;
+            font-size: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 0 12px var(--danger);
+        }
+
+        /* AJUSTES / MODAL */
+        .modal-bg {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            padding: 16px;
+        }
+
+        .modal-bg.open { display: flex; }
+
+        .modal {
+            background: var(--panel-bg);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            width: 100%;
+            max-width: 420px;
+            max-height: 90dvh;
+            overflow-y: auto;
+            padding: 18px;
+        }
+
+        .modal h2 { font-size: 1.25rem; margin-bottom: 14px; font-weight: 900; }
+
+        .setting {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+
+        .setting small { display: block; color: var(--text-muted); font-weight: 500; font-size: 0.78rem; margin-top: 2px; }
+
+        .setting select {
+            background: #1e2636;
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px;
+            font-size: 0.9rem;
+            font-weight: 700;
+        }
+
+        .setting input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--accent); }
+
+        .storage-info { font-size: 0.82rem; color: var(--text-muted); margin-top: 12px; }
+
+        .signature {
+            margin-top: 18px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border);
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            line-height: 1.5;
+        }
+
+        .signature .waves { display: block; width: 120px; height: 18px; margin: 0 auto 4px; }
+        .signature .logo { font-size: 1.2rem; font-weight: 900; color: var(--text-main); }
+        .signature .logo b { color: var(--green); }
+
+        .toast {
+            position: fixed;
+            left: 50%;
+            bottom: 100px;
+            transform: translateX(-50%);
+            background: #1e2636;
+            border: 1px solid var(--accent);
+            color: var(--text-main);
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            z-index: 2000;
+            display: none;
+            max-width: 90%;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="brand">🛡️ <b>JAT Drive</b></div>
+        <div class="badges">
+            <span id="blockBadge" class="status-badge">BLOQUE 1</span>
+            <span id="statusBadge" class="status-badge">LISTO</span>
+            <button id="btnSettings" class="icon-btn" title="Ajustes">⚙️</button>
+        </div>
+    </header>
+
+    <!-- PANTALLA 1: CÁMARA Y BOTÓN DE INCIDENTE -->
+    <main id="recordView" class="view active">
+        <div class="camera-container">
+            <video id="livePreview" autoplay playsinline muted></video>
+            <div id="camPlaceholder" class="cam-placeholder">
+                <div style="font-size:3rem;">📷</div>
+                <div id="camMessage">Activando cámara…</div>
+                <button id="btnRetryCam" class="btn btn-primary" style="flex:0; padding:12px 20px; display:none;">Activar cámara</button>
+            </div>
+            <div id="incidentFlash" class="incident-flash">⚠️ INCIDENTE PROTEGIDO</div>
+
+            <div class="hud-overlay">
+                <div class="hud-card">
+                    <div id="liveSpeed" class="hud-value">0</div>
+                    <div class="hud-label">KM/H</div>
+                </div>
+                <div class="hud-card" style="text-align: right;">
+                    <div id="liveTimer" class="hud-value" style="color: #fff;">00:00</div>
+                    <div id="gpsAccuracy" class="hud-label">GPS: Buscando...</div>
+                </div>
+            </div>
+
+            <div class="hud-bottom">
+                <div id="hudDistance" class="hud-chip">0.0 km</div>
+                <div id="hudIncidents" class="hud-chip warn" style="display:none;">⚠️ 0</div>
+            </div>
+        </div>
+
+        <div class="controls-bar">
+            <button id="btnToggleRecord" class="btn-record" title="Iniciar / Detener"></button>
+            <button id="btnMarkIncident" class="btn-incident" disabled>
+                ⚠️ MARCAR INCIDENTE
+            </button>
+            <button id="btnOpenLast" class="btn-side" title="Ver último viaje" disabled>
+                <span>📂</span>VIAJE
+            </button>
+        </div>
+    </main>
+
+    <!-- PANTALLA 2: REVISIÓN DE BLOQUES E INCIDENTES -->
+    <section id="reviewView" class="view">
+        <div id="clipSelector" class="clip-selector"></div>
+
+        <div class="playback-video-box">
+            <video id="recordedVideo" controls playsinline></video>
+        </div>
+
+        <div id="incidentList" class="incident-list"></div>
+
+        <div class="stats-strip">
+            <div class="stat-item">
+                <span id="statDistance">0.0 km</span>
+                <small>Distancia</small>
+            </div>
+            <div class="stat-item">
+                <span id="statMaxSpeed">0 km/h</span>
+                <small>Vel. Máx</small>
+            </div>
+            <div class="stat-item">
+                <span id="statLiveSpeed">0 km/h</span>
+                <small>Vel. Clip</small>
+            </div>
+            <div class="stat-item">
+                <span id="statIncidents" style="color: var(--warning);">0</span>
+                <small>Incidentes</small>
+            </div>
+        </div>
+
+        <div id="map"></div>
+        <div id="mapEmpty" class="map-empty">Sin datos de GPS en este clip.</div>
+
+        <div class="action-bar">
+            <button id="btnNewTrip" class="btn">◀ Cámara</button>
+            <button id="btnDownloadJson" class="btn">Reporte</button>
+            <button id="btnDownloadIncidents" class="btn btn-warn">⚠️ Incidentes</button>
+            <button id="btnDownloadVideo" class="btn btn-primary">Bajar Clip</button>
+        </div>
+    </section>
+
+    <!-- AJUSTES -->
+    <div id="settingsModal" class="modal-bg">
+        <div class="modal">
+            <h2>⚙️ Ajustes de <b>JAT Drive</b></h2>
+
+            <div class="setting">
+                <div>Duración de cada bloque<small>Cada clip de vídeo dura esto</small></div>
+                <select id="setBlockDuration">
+                    <option value="60000">1 min</option>
+                    <option value="120000">2 min</option>
+                    <option value="180000">3 min</option>
+                    <option value="300000">5 min</option>
+                </select>
+            </div>
+
+            <div class="setting">
+                <div>Bloques normales en bucle<small>Los más viejos sin incidente se borran</small></div>
+                <select id="setMaxBlocks">
+                    <option value="3">3</option>
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                    <option value="15">15</option>
+                </select>
+            </div>
+
+            <div class="setting">
+                <div>Sensibilidad de impacto<small>Detección automática por acelerómetro</small></div>
+                <select id="setSensitivity">
+                    <option value="0">Apagada</option>
+                    <option value="30">Baja</option>
+                    <option value="22">Media</option>
+                    <option value="16">Alta</option>
+                </select>
+            </div>
+
+            <div class="setting">
+                <div>Sello en el vídeo<small>Graba fecha, hora, velocidad y GPS dentro del vídeo</small></div>
+                <input type="checkbox" id="setBurnHud">
+            </div>
+
+            <div class="setting">
+                <div>Guardar incidentes en el celular<small>Descarga solo cada clip protegido como archivo (respaldo)</small></div>
+                <input type="checkbox" id="setAutoSave">
+            </div>
+
+            <div class="setting">
+                <div>Grabar audio<small>Micrófono dentro del vídeo</small></div>
+                <input type="checkbox" id="setAudio">
+            </div>
+
+            <div id="storageInfo" class="storage-info"></div>
+
+            <button id="btnCloseSettings" class="btn btn-primary" style="width:100%; margin-top:14px;">Guardar y cerrar</button>
+
+            <div class="signature">
+                <svg class="waves" viewBox="0 0 120 18" aria-hidden="true">
+                    <path d="M0 9 Q 10 1 20 9 T 40 9 T 60 9 T 80 9 T 100 9 T 120 9" fill="none" stroke="#2ecc71" stroke-width="2.5"/>
+                    <path d="M0 15 Q 10 7 20 15 T 40 15 T 60 15 T 80 15 T 100 15 T 120 15" fill="none" stroke="#1e9e57" stroke-width="2" opacity="0.7"/>
+                </svg>
+                <div class="logo"><b>Jan</b>Oceans</div>
+                JAT – Jorge Andrés Toledo · Cuenca, Ecuador · diciembre 2026<br>
+                <b>JAT Drive</b> v1.0
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script>
+        const APP_VERSION = '1.0.0';
+
+        // --- CONFIGURACIÓN (editable desde Ajustes) ---
+        const DEFAULT_SETTINGS = {
+            blockDurationMs: 120000, // Bloques de 2 minutos
+            maxNormalBlocks: 5,      // Máximo de bloques no protegidos en bucle
+            gForceThreshold: 22,     // Umbral de sacudida/frenazo brusco (m/s²). 0 = apagado
+            burnHud: true,           // Sello de fecha/hora/velocidad dentro del vídeo
+            autoSaveIncidents: true, // Descargar clips protegidos como archivo
+            recordAudio: true
+        };
+        const INCIDENT_COOLDOWN_MS = 8000;   // Evita marcar 20 incidentes por un solo bache
+        const PRE_PROTECT_MS = 30000;        // Si el incidente ocurre al inicio del bloque, protege también el anterior
+        const POST_PROTECT_MS = 20000;       // Si ocurre al final del bloque, protege también el siguiente
+        const MAX_GPS_ACCURACY_M = 50;       // Puntos GPS peores que esto no suman distancia
+
+        let settings = loadSettings();
+
+        // --- ESTADO GLOBAL ---
+        let mediaStream = null;
+        let recordStream = null;
+        let mediaRecorder = null;
+        let wakeLock = null;
+        let isRecording = false;
+        let isStoppingTrip = false;
+
+        let tripId = null;
+        let tripStartTime = 0;
+        let tripEndIso = null;
+        let blockStartTime = 0;
+        let blockCounter = 0;
+        let timerInterval = null;
+        let protectNextBlock = false;
+        let lastIncidentTime = 0;
+        let flashUntil = 0;
+
+        // Bloques de vídeo: { id, blobUrl, blob, mimeType, startTimeIso, telemetry[], incidents[], protected, savedToFile }
+        let videoBlocks = [];
+        let currentBlock = null;
+        let selectedBlockIndex = 0;
+        let tripRoute = []; // Ruta completa del viaje (incluye bloques borrados por el bucle)
+
+        let currentCoords = null;
+        let lastFix = null;
+        let totalDistanceKm = 0;
+        let maxSpeedKmh = 0;
+
+        // Mapa
+        let map = null;
+        let routePolyline = null;
+        let fullRoutePolyline = null;
+        let vehicleMarker = null;
+        let incidentMarkers = [];
+
+        // Sello en vídeo (canvas)
+        let hudCanvas = null;
+        let hudCtx = null;
+        let drawLoopRunning = false;
+
+        // DOM
+        const $ = (id) => document.getElementById(id);
+        const livePreview = $('livePreview');
+        const btnToggleRecord = $('btnToggleRecord');
+        const btnMarkIncident = $('btnMarkIncident');
+        const btnOpenLast = $('btnOpenLast');
+        const statusBadge = $('statusBadge');
+        const blockBadge = $('blockBadge');
+        const liveSpeedEl = $('liveSpeed');
+        const liveTimerEl = $('liveTimer');
+        const gpsAccuracyEl = $('gpsAccuracy');
+        const incidentFlash = $('incidentFlash');
+        const recordView = $('recordView');
+        const reviewView = $('reviewView');
+        const recordedVideo = $('recordedVideo');
+        const clipSelector = $('clipSelector');
+
+        // --- UTILIDADES ---
+        function loadSettings() {
+            try {
+                const s = JSON.parse(localStorage.getItem('jatdrive_settings') || '{}');
+                return { ...DEFAULT_SETTINGS, ...s };
+            } catch (e) { return { ...DEFAULT_SETTINGS }; }
+        }
+
+        function saveSettings() {
+            try { localStorage.setItem('jatdrive_settings', JSON.stringify(settings)); } catch (e) {}
+        }
+
+        function pad(n) { return String(n).padStart(2, '0'); }
+
+        function formatDuration(ms) {
+            const s = Math.floor(ms / 1000);
+            const h = Math.floor(s / 3600);
+            const m = Math.floor((s % 3600) / 60);
+            const sec = s % 60;
+            return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
+        }
+
+        function stamp(date = new Date()) {
+            return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+        }
+
+        function timeLabel(iso) {
+            const d = new Date(iso);
+            return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+
+        let toastTimer = null;
+        function toast(msg, ms = 2500) {
+            const t = $('toast');
+            t.textContent = msg;
+            t.style.display = 'block';
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { t.style.display = 'none'; }, ms);
+        }
+
+        function downloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 10000);
+        }
+
+        function pickMimeType() {
+            if (typeof MediaRecorder === 'undefined') return '';
+            const list = [
+                'video/webm;codecs=vp9,opus',
+                'video/webm;codecs=vp8,opus',
+                'video/webm',
+                'video/mp4;codecs=avc1,mp4a',
+                'video/mp4'
+            ];
+            return list.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+        }
+
+        function extFor(mime) { return (mime || '').includes('mp4') ? 'mp4' : 'webm'; }
+
+        function clipFileName(b) {
+            const d = new Date(b.startTimeIso);
+            return `JAT-Drive_${b.protected ? 'INCIDENTE_' : ''}${stamp(d)}_B${b.id}.${extFor(b.mimeType)}`;
+        }
+
+        // --- ALMACENAMIENTO LOCAL (IndexedDB) ---
+        // Guarda cada bloque terminado para que el viaje sobreviva si se cierra la página.
+        const DB = {
+            db: null,
+            async open() {
+                if (this.db || !('indexedDB' in window)) return this.db;
+                try {
+                    this.db = await new Promise((resolve, reject) => {
+                        const req = indexedDB.open('jatdrive', 1);
+                        req.onupgradeneeded = () => req.result.createObjectStore('blocks', { keyPath: 'key' });
+                        req.onsuccess = () => resolve(req.result);
+                        req.onerror = () => reject(req.error);
+                    });
+                } catch (e) { this.db = null; }
+                return this.db;
+            },
+            async tx(mode, fn) {
+                const db = await this.open();
+                if (!db) return null;
+                return new Promise((resolve) => {
+                    try {
+                        const t = db.transaction('blocks', mode);
+                        const store = t.objectStore('blocks');
+                        const r = fn(store);
+                        t.oncomplete = () => resolve(r && r.result !== undefined ? r.result : true);
+                        t.onerror = () => resolve(null);
+                        t.onabort = () => resolve(null);
+                    } catch (e) { resolve(null); }
+                });
+            },
+            put(rec) { return this.tx('readwrite', s => s.put(rec)); },
+            del(key) { return this.tx('readwrite', s => s.delete(key)); },
+            all() { return this.tx('readonly', s => s.getAll()); },
+            clear() { return this.tx('readwrite', s => s.clear()); }
+        };
+
+        function blockRecord(b) {
+            return {
+                key: `${tripId}_${b.id}`,
+                tripId,
+                id: b.id,
+                startTimeIso: b.startTimeIso,
+                mimeType: b.mimeType,
+                telemetry: b.telemetry,
+                incidents: b.incidents,
+                protected: b.protected,
+                savedToFile: !!b.savedToFile,
+                blob: b.blob
+            };
+        }
+
+        function persistBlock(b) {
+            if (!b.blob) return;
+            DB.put(blockRecord(b)).then(ok => {
+                if (!ok) toast('⚠️ Memoria del navegador llena: baja los clips importantes.', 4000);
+            });
+        }
+
+        function saveTripMeta() {
+            try {
+                localStorage.setItem('jatdrive_lastTrip', JSON.stringify({
+                    tripId,
+                    startIso: new Date(tripStartTime).toISOString(),
+                    endIso: tripEndIso,
+                    totalDistanceKm,
+                    maxSpeedKmh,
+                    route: tripRoute
+                }));
+            } catch (e) {}
+        }
+
+        function loadTripMeta() {
+            try { return JSON.parse(localStorage.getItem('jatdrive_lastTrip') || 'null'); }
+            catch (e) { return null; }
+        }
+
+        async function restoreLastTrip() {
+            const meta = loadTripMeta();
+            if (!meta) return false;
+            const recs = (await DB.all()) || [];
+            const mine = recs.filter(r => r.tripId === meta.tripId).sort((a, b) => a.id - b.id);
+            if (!mine.length) return false;
+
+            videoBlocks.forEach(b => { if (b.blobUrl) URL.revokeObjectURL(b.blobUrl); });
+            tripId = meta.tripId;
+            tripStartTime = new Date(meta.startIso).getTime();
+            tripEndIso = meta.endIso;
+            totalDistanceKm = meta.totalDistanceKm || 0;
+            maxSpeedKmh = meta.maxSpeedKmh || 0;
+            tripRoute = meta.route || [];
+            videoBlocks = mine.map(r => ({
+                id: r.id,
+                blob: r.blob,
+                blobUrl: r.blob ? URL.createObjectURL(r.blob) : null,
+                mimeType: r.mimeType,
+                startTimeIso: r.startTimeIso,
+                telemetry: r.telemetry || [],
+                incidents: r.incidents || [],
+                protected: r.protected,
+                savedToFile: r.savedToFile
+            }));
+            blockCounter = Math.max(...videoBlocks.map(b => b.id));
+            return true;
+        }
+
+        async function refreshLastTripButton() {
+            const meta = loadTripMeta();
+            if (!meta) { btnOpenLast.disabled = videoBlocks.length === 0; return; }
+            const recs = (await DB.all()) || [];
+            btnOpenLast.disabled = !recs.some(r => r.tripId === meta.tripId) && videoBlocks.length === 0;
+        }
+
+        async function showStorageInfo() {
+            const el = $('storageInfo');
+            try {
+                if (navigator.storage && navigator.storage.estimate) {
+                    const { usage, quota } = await navigator.storage.estimate();
+                    el.textContent = `Memoria usada por la app: ${(usage / 1048576).toFixed(0)} MB de ${(quota / 1048576).toFixed(0)} MB disponibles.`;
+                }
+            } catch (e) { el.textContent = ''; }
+        }
+
+        // --- 1. SENSORES (CÁMARA, GPS Y ACELERÓMETRO) ---
+        async function initCamera() {
+            $('camMessage').textContent = 'Activando cámara…';
+            $('btnRetryCam').style.display = 'none';
+            if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
+            try {
+                mediaStream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: { ideal: "environment" },
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 },
+                        frameRate: { ideal: 30 }
+                    },
+                    audio: settings.recordAudio
+                });
+                livePreview.srcObject = mediaStream;
+                $('camPlaceholder').style.display = 'none';
+                livePreview.onloadedmetadata = () => setupHudCanvas();
+            } catch (err) {
+                mediaStream = null;
+                $('camPlaceholder').style.display = 'flex';
+                $('camMessage').textContent = location.protocol !== 'https:' && location.hostname !== 'localhost'
+                    ? 'La cámara necesita abrir la app con HTTPS.'
+                    : 'No se pudo abrir la cámara: ' + err.message;
+                $('btnRetryCam').style.display = 'block';
+            }
+        }
+
+        function initGps() {
+            if (!("geolocation" in navigator)) {
+                gpsAccuracyEl.textContent = "Sin GPS";
+                return;
+            }
+            navigator.geolocation.watchPosition(
+                handleGpsUpdate,
+                () => { gpsAccuracyEl.textContent = "GPS Error"; },
+                { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+            );
+        }
+
+        function initMotion() {
+            window.addEventListener('devicemotion', (event) => {
+                if (!isRecording || !settings.gForceThreshold) return;
+                const a = event.acceleration;
+                if (!a || a.x === null) return;
+                const totalAccel = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z);
+                if (totalAccel > settings.gForceThreshold) {
+                    triggerIncident(`Impacto / frenazo detectado (${(totalAccel / 9.81).toFixed(1)} g)`, true);
+                }
+            });
+        }
+
+        async function requestMotionPermission() {
+            // iPhone pide permiso explícito para el acelerómetro
+            try {
+                if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+                    await DeviceMotionEvent.requestPermission();
+                }
+            } catch (e) {}
+        }
+
+        function handleGpsUpdate(position) {
+            const { latitude, longitude, speed, accuracy, heading } = position.coords;
+            const now = position.timestamp || Date.now();
+
+            let speedKmh = (speed !== null && speed !== undefined && !isNaN(speed)) ? speed * 3.6 : null;
+            let dist = 0;
+            if (lastFix) {
+                dist = calculateDistance(lastFix.lat, lastFix.lng, latitude, longitude);
+                // Si el GPS no da velocidad, se calcula con distancia / tiempo
+                if (speedKmh === null) {
+                    const dtH = (now - lastFix.t) / 3600000;
+                    speedKmh = dtH > 0 ? dist / dtH : 0;
+                    if (speedKmh > 250) speedKmh = 0; // salto de GPS
+                }
+            }
+            speedKmh = Math.round(speedKmh || 0);
+            lastFix = { lat: latitude, lng: longitude, t: now };
+
+            gpsAccuracyEl.textContent = `GPS: ±${Math.round(accuracy)}m`;
+            liveSpeedEl.textContent = speedKmh;
+
+            const point = {
+                lat: latitude,
+                lng: longitude,
+                speed: speedKmh,
+                accuracy: Math.round(accuracy),
+                heading: heading || 0,
+                isoTime: new Date(now).toISOString()
+            };
+
+            if (isRecording && currentBlock) {
+                if (accuracy <= MAX_GPS_ACCURACY_M && dist > 0.003 && dist < 1) totalDistanceKm += dist;
+                if (speedKmh > maxSpeedKmh) maxSpeedKmh = speedKmh;
+
+                currentBlock.telemetry.push({
+                    timestamp_ms: Date.now() - blockStartTime,
+                    ...point
+                });
+                tripRoute.push([+latitude.toFixed(6), +longitude.toFixed(6)]);
+                $('hudDistance').textContent = `${totalDistanceKm.toFixed(1)} km`;
+            }
+
+            currentCoords = point;
+        }
+
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) ** 2 +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon / 2) ** 2;
+            return R * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+        }
+
+        // --- SELLO EN EL VÍDEO (fecha, hora, velocidad, GPS) ---
+        function setupHudCanvas() {
+            const w = livePreview.videoWidth || 1280;
+            const h = livePreview.videoHeight || 720;
+            if (!hudCanvas) {
+                hudCanvas = document.createElement('canvas');
+                hudCtx = hudCanvas.getContext('2d');
+            }
+            hudCanvas.width = w;
+            hudCanvas.height = h;
+            if (!drawLoopRunning) {
+                drawLoopRunning = true;
+                requestAnimationFrame(drawHudFrame);
+            }
+        }
+
+        function drawHudFrame() {
+            if (!hudCtx) { drawLoopRunning = false; return; }
+            if (isRecording && settings.burnHud) {
+                const w = hudCanvas.width, h = hudCanvas.height;
+                hudCtx.drawImage(livePreview, 0, 0, w, h);
+
+                const fs = Math.round(h * 0.04);
+                const barH = Math.round(fs * 1.9);
+                hudCtx.fillStyle = 'rgba(0,0,0,0.55)';
+                hudCtx.fillRect(0, h - barH, w, barH);
+                hudCtx.font = `bold ${fs}px system-ui, sans-serif`;
+                hudCtx.textBaseline = 'middle';
+                const y = h - barH / 2;
+                const d = new Date();
+                const fecha = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+
+                hudCtx.fillStyle = '#ffffff';
+                hudCtx.textAlign = 'left';
+                hudCtx.fillText(fecha, fs * 0.6, y);
+
+                hudCtx.textAlign = 'center';
+                hudCtx.fillStyle = '#00e5ff';
+                hudCtx.fillText(`${liveSpeedEl.textContent} km/h`, w / 2, y);
+
+                hudCtx.textAlign = 'right';
+                hudCtx.fillStyle = '#ffffff';
+                const gpsTxt = currentCoords ? `${currentCoords.lat.toFixed(5)}, ${currentCoords.lng.toFixed(5)}` : 'GPS --';
+                hudCtx.fillText(`${gpsTxt}  ·  JAT Drive B${currentBlock ? currentBlock.id : ''}`, w - fs * 0.6, y);
+
+                if (Date.now() < flashUntil) {
+                    hudCtx.fillStyle = 'rgba(255,59,48,0.85)';
+                    hudCtx.fillRect(0, 0, w, barH);
+                    hudCtx.fillStyle = '#fff';
+                    hudCtx.textAlign = 'center';
+                    hudCtx.fillText('⚠ INCIDENTE MARCADO', w / 2, barH / 2);
+                }
+            }
+            requestAnimationFrame(drawHudFrame);
+        }
+
+        function buildRecordStream() {
+            if (settings.burnHud && hudCanvas && hudCanvas.captureStream) {
+                try {
+                    const cs = hudCanvas.captureStream(30);
+                    mediaStream.getAudioTracks().forEach(t => cs.addTrack(t));
+                    return cs;
+                } catch (e) {}
+            }
+            return mediaStream;
+        }
+
+        // --- 2. GESTIÓN DE BLOQUES DE GRABACIÓN ---
+        btnToggleRecord.addEventListener('click', () => {
+            if (!isRecording) startTrip();
+            else stopTrip();
+        });
+
+        btnMarkIncident.addEventListener('click', () => triggerIncident("Marcado manualmente", false));
+
+        async function startTrip() {
+            if (!mediaStream) {
+                toast('Cámara no disponible. Toca "Activar cámara".');
+                return;
+            }
+            if (typeof MediaRecorder === 'undefined') {
+                alert('Este navegador no puede grabar vídeo. Usa Chrome en Android.');
+                return;
+            }
+
+            // Antes de borrar el viaje anterior, verificar que sus incidentes tengan respaldo en archivo
+            const meta = loadTripMeta();
+            const recs = (await DB.all()) || [];
+            const pending = recs.filter(r => r.protected && !r.savedToFile);
+            if (pending.length) {
+                const ok = confirm(`El viaje anterior tiene ${pending.length} clip(s) de incidente sin guardar en el celular.\n\nAceptar = guardarlos ahora y empezar.\nCancelar = no empezar todavía.`);
+                if (!ok) return;
+                pending.forEach(r => { if (r.blob) downloadBlob(r.blob, clipFileName(r)); });
+            }
+
+            await requestMotionPermission();
+
+            // Limpiar memoria previa
+            videoBlocks.forEach(b => { if (b.blobUrl) URL.revokeObjectURL(b.blobUrl); });
+            await DB.clear();
+            videoBlocks = [];
+            tripRoute = [];
+            totalDistanceKm = 0;
+            maxSpeedKmh = 0;
+            blockCounter = 0;
+            protectNextBlock = false;
+            lastIncidentTime = 0;
+            isStoppingTrip = false;
+            isRecording = true;
+            tripStartTime = Date.now();
+            tripEndIso = null;
+            tripId = stamp(new Date(tripStartTime));
+            lastFix = currentCoords ? { lat: currentCoords.lat, lng: currentCoords.lng, t: Date.now() } : null;
+
+            recordStream = buildRecordStream();
+
+            btnToggleRecord.classList.add('is-recording');
+            btnMarkIncident.disabled = false;
+            btnOpenLast.disabled = true;
+            statusBadge.textContent = "GRABANDO";
+            statusBadge.classList.add('recording');
+            $('hudDistance').textContent = '0.0 km';
+            updateIncidentHud();
+
+            saveTripMeta();
+            updateTimer();
+            timerInterval = setInterval(updateTimer, 1000);
+            startNewBlock();
+
+            try {
+                if ('wakeLock' in navigator) {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                    wakeLock.addEventListener('release', () => { wakeLock = null; });
+                }
+            } catch (e) {}
+        }
+
+        function startNewBlock() {
+            blockCounter += 1;
+            blockBadge.textContent = `BLOQUE ${blockCounter}`;
+            blockStartTime = Date.now();
+
+            const newBlock = {
+                id: blockCounter,
+                chunks: [],
+                blob: null,
+                blobUrl: null,
+                mimeType: '',
+                startTimeIso: new Date().toISOString(),
+                telemetry: [],
+                incidents: [],
+                protected: false,
+                savedToFile: false
+            };
+
+            if (protectNextBlock) {
+                newBlock.protected = true;
+                protectNextBlock = false;
+            }
+
+            if (currentCoords) {
+                newBlock.telemetry.push({ timestamp_ms: 0, ...currentCoords });
+            }
+
+            currentBlock = newBlock;
+            videoBlocks.push(newBlock);
+
+            const mimeType = pickMimeType();
+            let recorder;
+            try {
+                recorder = new MediaRecorder(recordStream, mimeType ? { mimeType, videoBitsPerSecond: 2500000 } : undefined);
+            } catch (e) {
+                recorder = new MediaRecorder(recordStream);
+            }
+            mediaRecorder = recorder;
+            newBlock.mimeType = recorder.mimeType || mimeType || 'video/webm';
+
+            recorder.ondataavailable = (e) => {
+                if (e.data && e.data.size > 0) newBlock.chunks.push(e.data);
+            };
+
+            recorder.onstop = () => {
+                newBlock.blob = new Blob(newBlock.chunks, { type: newBlock.mimeType });
+                newBlock.blobUrl = URL.createObjectURL(newBlock.blob);
+                newBlock.chunks = []; // Liberar chunks crudos
+
+                if (newBlock.protected) autoSaveBlock(newBlock);
+                persistBlock(newBlock);
+                enforceLoopLimit();
+
+                if (isStoppingTrip) {
+                    finalizeTripView();
+                } else if (isRecording) {
+                    startNewBlock();
+                }
+            };
+
+            recorder.start(1000); // Pide datos cada segundo (si el celular se cuelga se pierde menos)
+        }
+
+        // Bucle: elimina los bloques más antiguos NO protegidos cuando se pasa del límite
+        function enforceLoopLimit() {
+            const finished = videoBlocks.filter(b => !b.protected && b.blob && b !== currentBlock);
+            let excess = finished.length - settings.maxNormalBlocks;
+            for (let i = 0; i < finished.length && excess > 0; i++, excess--) {
+                const old = finished[i];
+                if (old.blobUrl) URL.revokeObjectURL(old.blobUrl);
+                DB.del(`${tripId}_${old.id}`);
+                videoBlocks = videoBlocks.filter(b => b !== old);
+            }
+        }
+
+        function protectBlock(b) {
+            if (!b || b.protected) return;
+            b.protected = true;
+            if (b.blob) {
+                autoSaveBlock(b);
+                persistBlock(b);
+            }
+        }
+
+        function triggerIncident(reason, automatic) {
+            if (!isRecording || !currentBlock) return;
+            const now = Date.now();
+            if (automatic && now - lastIncidentTime < INCIDENT_COOLDOWN_MS) return;
+            lastIncidentTime = now;
+
+            const elapsed = now - blockStartTime;
+            currentBlock.protected = true;
+            currentBlock.incidents.push({
+                timestamp_ms: elapsed,
+                isoTime: new Date(now).toISOString(),
+                reason,
+                automatic,
+                lat: currentCoords ? currentCoords.lat : null,
+                lng: currentCoords ? currentCoords.lng : null,
+                speed: currentCoords ? currentCoords.speed : null
+            });
+
+            // Proteger también lo que pasó justo antes / justo después
+            if (elapsed < PRE_PROTECT_MS) {
+                const idx = videoBlocks.indexOf(currentBlock);
+                if (idx > 0) protectBlock(videoBlocks[idx - 1]);
+            }
+            if (settings.blockDurationMs - elapsed < POST_PROTECT_MS) protectNextBlock = true;
+
+            // Avisos
+            flashUntil = now + 2500;
+            incidentFlash.textContent = automatic ? `⚠️ ${reason.toUpperCase()}` : '⚠️ INCIDENTE PROTEGIDO';
+            incidentFlash.style.display = 'flex';
+            setTimeout(() => { incidentFlash.style.display = 'none'; }, 2000);
+            if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+            beep();
+            updateIncidentHud();
+        }
+
+        let audioCtx = null;
+        function beep() {
+            try {
+                audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+                const o = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                o.frequency.value = 880;
+                g.gain.value = 0.15;
+                o.connect(g); g.connect(audioCtx.destination);
+                o.start();
+                o.stop(audioCtx.currentTime + 0.25);
+            } catch (e) {}
+        }
+
+        function countIncidents() {
+            return videoBlocks.reduce((n, b) => n + b.incidents.length, 0);
+        }
+
+        function updateIncidentHud() {
+            const n = countIncidents();
+            const el = $('hudIncidents');
+            el.textContent = `⚠️ ${n}`;
+            el.style.display = n > 0 ? 'block' : 'none';
+        }
+
+        function autoSaveBlock(b) {
+            if (!settings.autoSaveIncidents || !b.blob || b.savedToFile) return;
+            downloadBlob(b.blob, clipFileName(b));
+            b.savedToFile = true;
+            toast(`💾 Clip de incidente B${b.id} guardado en Descargas`);
+        }
+
+        function updateTimer() {
+            if (!isRecording) return;
+            liveTimerEl.textContent = formatDuration(Date.now() - tripStartTime);
+
+            // Rotar bloque al cumplirse la duración
+            if (mediaRecorder && mediaRecorder.state === "recording" &&
+                Date.now() - blockStartTime >= settings.blockDurationMs) {
+                mediaRecorder.stop(); // onstop inicia el siguiente bloque
+            }
+            if ((Date.now() - tripStartTime) % 30000 < 1000) saveTripMeta();
+        }
+
+        function stopTrip() {
+            if (!isRecording) return;
+            isStoppingTrip = true;
+            isRecording = false;
+            tripEndIso = new Date().toISOString();
+            clearInterval(timerInterval);
+
+            btnToggleRecord.classList.remove('is-recording');
+            btnMarkIncident.disabled = true;
+            statusBadge.textContent = "GUARDANDO…";
+            statusBadge.classList.remove('recording');
+
+            if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+
+            if (mediaRecorder && mediaRecorder.state !== "inactive") {
+                mediaRecorder.stop(); // onstop llama a finalizeTripView
+            } else {
+                finalizeTripView();
+            }
+        }
+
+        function finalizeTripView() {
+            isStoppingTrip = false;
+            currentBlock = null;
+            statusBadge.textContent = "REVISIÓN";
+            saveTripMeta();
+
+            // Respaldo obligatorio: el reporte del viaje queda como archivo en el celular
+            if (videoBlocks.length) {
+                downloadBlob(buildReportBlob(), `JAT-Drive_reporte_${tripId}.json`);
+            }
+            openReview();
+        }
+
+        // --- 3. REVISIÓN POST-VIAJE ---
+        function showView(view) {
+            recordView.classList.toggle('active', view === 'record');
+            reviewView.classList.toggle('active', view === 'review');
+        }
+
+        function openReview() {
+            const playable = videoBlocks.filter(b => b.blobUrl);
+            if (!playable.length) {
+                toast('No hay clips para revisar.');
+                showView('record');
+                return;
+            }
+            showView('review');
+            initMap();
+            renderClipTabs();
+            updateTripStats();
+
+            // Abrir el último clip con incidente, o el último clip
+            let idx = -1;
+            for (let i = videoBlocks.length - 1; i >= 0; i--) {
+                if (videoBlocks[i].protected && videoBlocks[i].blobUrl) { idx = i; break; }
+            }
+            if (idx < 0) idx = videoBlocks.lastIndexOf(playable[playable.length - 1]);
+            selectBlock(idx);
+        }
+
+        function renderClipTabs() {
+            clipSelector.innerHTML = '';
+            videoBlocks.forEach((b, i) => {
+                if (!b.blobUrl) return;
+                const tab = document.createElement('div');
+                tab.className = 'clip-tab' + (b.protected ? ' protected' : '') + (i === selectedBlockIndex ? ' active' : '');
+                tab.textContent = `${b.protected ? '⚠️ ' : ''}B${b.id} · ${timeLabel(b.startTimeIso)}`;
+                tab.onclick = () => selectBlock(i);
+                clipSelector.appendChild(tab);
+            });
+        }
+
+        function updateTripStats() {
+            $('statDistance').textContent = `${totalDistanceKm.toFixed(1)} km`;
+            $('statMaxSpeed').textContent = `${maxSpeedKmh} km/h`;
+            $('statIncidents').textContent = countIncidents();
+        }
+
+        function selectBlock(index) {
+            const b = videoBlocks[index];
+            if (!b) return;
+            selectedBlockIndex = index;
+            renderClipTabs();
+
+            recordedVideo.src = b.blobUrl;
+            recordedVideo.load();
+            $('statLiveSpeed').textContent = '0 km/h';
+            $('btnDownloadVideo').textContent = b.savedToFile ? 'Bajar otra vez' : 'Bajar Clip';
+
+            // Lista de incidentes del clip (tocar = saltar a ese momento)
+            const list = $('incidentList');
+            list.innerHTML = '';
+            b.incidents.forEach((inc, n) => {
+                const chip = document.createElement('div');
+                chip.className = 'incident-chip';
+                chip.textContent = `⚠️ ${n + 1} · ${formatDuration(inc.timestamp_ms)} · ${inc.automatic ? 'Auto' : 'Manual'}`;
+                chip.onclick = () => seekTo(inc.timestamp_ms);
+                list.appendChild(chip);
+            });
+
+            drawBlockOnMap(b);
+            const ctrl = $('btnDownloadIncidents');
+            const nProt = videoBlocks.filter(x => x.protected && x.blob).length;
+            ctrl.disabled = nProt === 0;
+            ctrl.textContent = `⚠️ Incid. (${nProt})`;
+        }
+
+        function seekTo(ms) {
+            const t = Math.max(0, ms / 1000 - 5);
+            const doSeek = () => { recordedVideo.currentTime = t; recordedVideo.play().catch(() => {}); };
+            if (recordedVideo.readyState >= 1) doSeek();
+            else recordedVideo.addEventListener('loadedmetadata', doSeek, { once: true });
+        }
+
+        // Vídeos webm de MediaRecorder no traen duración: este truco la calcula para poder adelantar
+        recordedVideo.addEventListener('loadedmetadata', () => {
+            if (recordedVideo.duration === Infinity) {
+                recordedVideo.currentTime = 1e101;
+                recordedVideo.addEventListener('timeupdate', function fix() {
+                    recordedVideo.removeEventListener('timeupdate', fix);
+                    recordedVideo.currentTime = 0;
+                });
+            }
+        });
+
+        recordedVideo.addEventListener('timeupdate', () => {
+            const b = videoBlocks[selectedBlockIndex];
+            if (!b || !b.telemetry.length || !isFinite(recordedVideo.currentTime)) return;
+            const ms = recordedVideo.currentTime * 1000;
+            let best = b.telemetry[0];
+            for (const p of b.telemetry) {
+                if (p.timestamp_ms <= ms) best = p; else break;
+            }
+            $('statLiveSpeed').textContent = `${best.speed} km/h`;
+            if (vehicleMarker) vehicleMarker.setLatLng([best.lat, best.lng]);
+        });
+
+        function initMap() {
+            if (map || typeof L === 'undefined') {
+                if (map) setTimeout(() => map.invalidateSize(), 50);
+                return;
+            }
+            map = L.map('map', { zoomControl: true, attributionControl: true }).setView([-2.9, -79.0], 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '© OpenStreetMap'
+            }).addTo(map);
+            setTimeout(() => map.invalidateSize(), 50);
+        }
+
+        function drawBlockOnMap(b) {
+            const pts = b.telemetry.map(p => [p.lat, p.lng]);
+            const hasMap = map && pts.length > 0;
+            $('map').style.display = hasMap ? 'block' : 'none';
+            $('mapEmpty').style.display = hasMap ? 'none' : 'flex';
+            $('mapEmpty').textContent = typeof L === 'undefined'
+                ? 'Mapa no disponible sin internet.'
+                : 'Sin datos de GPS en este clip.';
+            if (!hasMap) return;
+            map.invalidateSize();
+
+            if (fullRoutePolyline) map.removeLayer(fullRoutePolyline);
+            if (routePolyline) map.removeLayer(routePolyline);
+            if (vehicleMarker) map.removeLayer(vehicleMarker);
+            incidentMarkers.forEach(m => map.removeLayer(m));
+            incidentMarkers = [];
+
+            // Ruta completa del viaje en gris, el clip actual resaltado
+            if (tripRoute.length > 1) {
+                fullRoutePolyline = L.polyline(tripRoute, { color: '#5b6b85', weight: 4, opacity: 0.6 }).addTo(map);
+            }
+            routePolyline = L.polyline(pts, { color: b.protected ? '#ff9500' : '#00e5ff', weight: 6 }).addTo(map);
+
+            vehicleMarker = L.marker(pts[0], {
+                icon: L.divIcon({ className: 'car-marker', iconSize: [18, 18] })
+            }).addTo(map);
+
+            b.incidents.forEach((inc, n) => {
+                if (inc.lat === null) return;
+                const m = L.marker([inc.lat, inc.lng], {
+                    icon: L.divIcon({ className: 'incident-pin', html: String(n + 1), iconSize: [24, 24] })
+                }).addTo(map);
+                m.bindPopup(`<b>Incidente ${n + 1}</b><br>${inc.reason}<br>${new Date(inc.isoTime).toLocaleTimeString()}<br>${inc.speed ?? 0} km/h`);
+                m.on('click', () => seekTo(inc.timestamp_ms));
+                incidentMarkers.push(m);
+            });
+
+            if (pts.length > 1) map.fitBounds(routePolyline.getBounds(), { padding: [30, 30] });
+            else map.setView(pts[0], 16);
+        }
+
+        // --- 4. REPORTES Y DESCARGAS ---
+        function buildReport() {
+            return {
+                app: 'JAT Drive',
+                version: APP_VERSION,
+                autor: 'JAT – Jorge Andrés Toledo · JanOceans',
+                tripId,
+                inicio: new Date(tripStartTime).toISOString(),
+                fin: tripEndIso,
+                distancia_km: +totalDistanceKm.toFixed(3),
+                velocidad_max_kmh: maxSpeedKmh,
+                total_incidentes: countIncidents(),
+                ruta_completa: tripRoute,
+                bloques: videoBlocks.map(b => ({
+                    id: b.id,
+                    inicio: b.startTimeIso,
+                    protegido: b.protected,
+                    archivo_video: b.blob ? clipFileName(b) : null,
+                    incidentes: b.incidents,
+                    telemetria: b.telemetry
+                }))
+            };
+        }
+
+        function buildReportBlob() {
+            return new Blob([JSON.stringify(buildReport(), null, 2)], { type: 'application/json' });
+        }
+
+        $('btnDownloadJson').addEventListener('click', () => {
+            downloadBlob(buildReportBlob(), `JAT-Drive_reporte_${tripId}.json`);
+        });
+
+        $('btnDownloadVideo').addEventListener('click', () => {
+            const b = videoBlocks[selectedBlockIndex];
+            if (!b || !b.blob) return;
+            downloadBlob(b.blob, clipFileName(b));
+            b.savedToFile = true;
+            persistBlock(b);
+            $('btnDownloadVideo').textContent = 'Bajar otra vez';
+        });
+
+        $('btnDownloadIncidents').addEventListener('click', () => {
+            const prot = videoBlocks.filter(b => b.protected && b.blob);
+            prot.forEach((b, i) => setTimeout(() => {
+                downloadBlob(b.blob, clipFileName(b));
+                b.savedToFile = true;
+                persistBlock(b);
+            }, i * 800));
+            if (prot.length) toast(`Descargando ${prot.length} clip(s) de incidente…`);
+        });
+
+        $('btnNewTrip').addEventListener('click', () => {
+            recordedVideo.pause();
+            showView('record');
+            statusBadge.textContent = 'LISTO';
+            blockBadge.textContent = 'BLOQUE 1';
+            liveTimerEl.textContent = '00:00';
+            refreshLastTripButton();
+        });
+
+        btnOpenLast.addEventListener('click', async () => {
+            if (!videoBlocks.some(b => b.blobUrl)) {
+                const ok = await restoreLastTrip();
+                if (!ok) { toast('No hay viaje guardado.'); return; }
+            }
+            statusBadge.textContent = 'REVISIÓN';
+            openReview();
+        });
+
+        // --- 5. AJUSTES ---
+        function openSettings() {
+            $('setBlockDuration').value = String(settings.blockDurationMs);
+            $('setMaxBlocks').value = String(settings.maxNormalBlocks);
+            $('setSensitivity').value = String(settings.gForceThreshold);
+            $('setBurnHud').checked = settings.burnHud;
+            $('setAutoSave').checked = settings.autoSaveIncidents;
+            $('setAudio').checked = settings.recordAudio;
+            const lock = isRecording;
+            ['setBlockDuration', 'setBurnHud', 'setAudio'].forEach(id => $(id).disabled = lock);
+            showStorageInfo();
+            $('settingsModal').classList.add('open');
+        }
+
+        $('btnSettings').addEventListener('click', openSettings);
+
+        $('btnCloseSettings').addEventListener('click', () => {
+            const audioBefore = settings.recordAudio;
+            settings.blockDurationMs = +$('setBlockDuration').value;
+            settings.maxNormalBlocks = +$('setMaxBlocks').value;
+            settings.gForceThreshold = +$('setSensitivity').value;
+            settings.burnHud = $('setBurnHud').checked;
+            settings.autoSaveIncidents = $('setAutoSave').checked;
+            settings.recordAudio = $('setAudio').checked;
+            saveSettings();
+            $('settingsModal').classList.remove('open');
+            if (!isRecording && audioBefore !== settings.recordAudio) initCamera();
+            toast('Ajustes guardados');
+        });
+
+        $('settingsModal').addEventListener('click', (e) => {
+            if (e.target.id === 'settingsModal') $('settingsModal').classList.remove('open');
+        });
+
+        $('btnRetryCam').addEventListener('click', initCamera);
+
+        // --- 6. PROTECCIONES ---
+        window.addEventListener('beforeunload', (e) => {
+            if (isRecording) {
+                saveTripMeta();
+                e.preventDefault();
+                e.returnValue = '';
+            }
+        });
+
+        document.addEventListener('visibilitychange', async () => {
+            if (document.visibilityState === 'visible' && isRecording && !wakeLock) {
+                try {
+                    if ('wakeLock' in navigator) {
+                        wakeLock = await navigator.wakeLock.request('screen');
+                        wakeLock.addEventListener('release', () => { wakeLock = null; });
+                    }
+                } catch (e) {}
+            }
+            if (document.visibilityState === 'hidden' && isRecording) saveTripMeta();
+        });
+
+        // --- INICIO ---
+        initCamera();
+        initGps();
+        initMotion();
+        refreshLastTripButton();
+    </script>
+</body>
+</html>
