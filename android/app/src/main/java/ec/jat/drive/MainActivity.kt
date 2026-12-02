@@ -109,7 +109,9 @@ class MainActivity : ComponentActivity() {
         if (faltan.isEmpty()) listo() else requestPermissions(faltan.toTypedArray(), 1)
     }
 
-    override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
+    @Deprecated("Permisos")
+    override fun onRequestPermissionsResult(code: Int, perms: Array<String>, res: IntArray) {
+        @Suppress("DEPRECATION")
         super.onRequestPermissionsResult(code, perms, res)
         listo()
     }
