@@ -39,3 +39,8 @@
 - Jorge mandó B1 (20:21, v1.0.6) y B5 (18:52) + reportes. Ambos MP4 sin "moov" (no cerrados). B1: grabación cortada a 2:16 sin cerrar, viaje sin fin. B5: el GPS dejó de registrar a los 9 s.
 - Se agregó registro de errores con respaldo en Descargas/JATDrive y control de validez de cada MP4 antes de copiarlo.
 - Cambios para que no se corte: cambio inmediato de la vista previa al apagar pantalla; el lector vacío se cierra solo cuando la cámara lo suelta; vista previa vuelve a modo compatible.
+
+## 2026-12-02 · Corrección del diagnóstico
+- Reporte final del viaje 20:21: terminó bien (20:34), 3 bloques cerrados y copiados a Películas/JATDrive. La grabación NO se cortó.
+- El B1 dañado que mandó Jorge era una copia hecha mientras el bloque todavía se grababa (la v1.0.6 lo permitía). La v1.0.7 ya no copia bloques sin cerrar.
+- Los huecos de GPS de ese viaje son por estar bajo techo (8 m recorridos).
