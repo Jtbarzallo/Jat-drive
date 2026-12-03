@@ -75,6 +75,11 @@
 - [x] En modo un solo vídeo no se borra nada durante el viaje, salvo que quede menos de 1,5 GB libre.
 - [x] Notificación y pantalla muestran "Uniendo el vídeo… %" al terminar.
 
+## Hechas (v1.0.11 — 2026-12-03)
+- [x] Reproductor propio dentro de JAT Drive (Media3/ExoPlayer) en pantalla completa, con velocidad, fecha/hora, parte y GPS encima, sincronizados.
+- [x] Pestaña "🎬 VIAJE COMPLETO" en la revisión para ver el vídeo unido del viaje.
+- [x] Se quitó "Abrir en reproductor" (abría apps de terceros); ahora es "⛶ Ver en grande" dentro de la app.
+
 ## Pendientes / ideas
 - [ ] Comparar con la app Driver (Driver Technologies) en un viaje real: estabilidad con pantalla apagada.
 - [ ] Brillo bajo automático de noche en la pantalla de manejo.

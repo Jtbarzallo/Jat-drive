@@ -59,3 +59,7 @@
 - Jorge vio que la app "Driver" graba bien en su Redmi y en un solo bloque; pidió investigarla, grabar en un solo bloque y decirle con honestidad si JAT Drive puede ser mejor.
 - Se agregó el modo "Todo el viaje (un solo vídeo)": partes internas de 5 min + unión al final (MediaExtractor/MediaMuxer, sin recomprimir). Si se corta, solo se pierde la última parte.
 - Respaldo: el vídeo unido queda en Películas/JATDrive (OneDrive), incidentes y reporte en Descargas/JATDrive.
+
+## 2026-12-03 · v1.0.11
+- Jorge pidió que el vídeo se vea dentro de la aplicación, no en apps de terceros.
+- Nuevo ReproductorActivity con Media3 ExoPlayer; la velocidad y la hora salen encima según el GPS del viaje. Sirve para cada parte y para el vídeo completo unido.

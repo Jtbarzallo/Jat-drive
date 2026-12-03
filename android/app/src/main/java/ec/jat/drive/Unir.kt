@@ -18,9 +18,9 @@ import java.nio.ByteBuffer
  */
 object Unir {
 
-    fun unir(c: Context, archivos: List<File>, nombre: String, progreso: (Int) -> Unit): Boolean {
+    fun unir(c: Context, archivos: List<File>, nombre: String, progreso: (Int) -> Unit): String? {
         val validos = archivos.filter { Mp4.valido(it) }
-        if (validos.isEmpty()) return false
+        if (validos.isEmpty()) return null
 
         // Formato de las pistas (vídeo y audio) del primer bloque
         var fVideo: MediaFormat? = null
@@ -35,7 +35,7 @@ object Unir {
             }
             release()
         }
-        val vf = fVideo ?: return false
+        val vf = fVideo ?: return null
 
         val r = c.contentResolver
         val valores = ContentValues().apply {
@@ -44,7 +44,7 @@ object Unir {
             put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/" + Descargas.CARPETA_GALERIA)
             put(MediaStore.Video.Media.IS_PENDING, 1)
         }
-        val uri = r.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, valores) ?: return false
+        val uri = r.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, valores) ?: return null
         var ok = false
         try {
             r.openFileDescriptor(uri, "rw")?.use { pfd ->
@@ -107,14 +107,15 @@ object Unir {
         } else {
             try { r.delete(uri, null, null) } catch (_: Exception) {}
         }
-        return ok
+        return if (ok) uri.toString() else null
     }
 
     /** Une un viaje guardado (por ejemplo, si el celular se apagó antes de terminar). */
     fun unirViaje(c: Context, v: Viaje, progreso: (Int) -> Unit = {}): Boolean {
         val archivos = synchronized(v.bloques) { v.bloques.sortedBy { it.id }.map { it.archivo } }
-        val ok = unir(c, archivos, "JAT-Drive_VIAJE_${v.id}.mp4", progreso)
-        if (ok) { v.unido = true; v.guardar() }
+        val uri = unir(c, archivos, "JAT-Drive_VIAJE_${v.id}.mp4", progreso)
+        val ok = uri != null
+        if (ok) { v.unido = true; v.videoUnico = uri; v.guardar() }
         Registro.escribir("Unir viaje ${v.id}: ${if (ok) "listo, un solo vídeo en Películas/JATDrive" else "no se pudo"}")
         return ok
     }

@@ -635,7 +635,7 @@
 
         <div class="playback-video-box">
             <video id="recordedVideo" controls playsinline preload="metadata"></video>
-            <button id="btnOpenExternal" style="display:none; position:absolute; top:8px; right:8px; z-index:5; background:rgba(9,12,16,0.85); color:#fff; border:1px solid var(--accent); border-radius:10px; padding:8px 12px; font-size:0.9rem; font-weight:800;">▶ Abrir en reproductor</button>
+            <button id="btnOpenExternal" style="display:none; position:absolute; top:8px; right:8px; z-index:5; background:rgba(9,12,16,0.85); color:#fff; border:1px solid var(--accent); border-radius:10px; padding:8px 12px; font-size:0.9rem; font-weight:800;">⛶ Ver en grande</button>
             <div id="videoError" style="display:none; position:absolute; inset:0; justify-content:center; align-items:center; text-align:center; padding:20px; color:var(--text-muted); font-size:0.95rem; pointer-events:none;"></div>
         </div>
 
@@ -1625,6 +1625,15 @@
 
         function renderClipTabs() {
             clipSelector.innerHTML = '';
+            if (IS_APP && tripUnido) {
+                const full = document.createElement('div');
+                full.className = 'clip-tab';
+                full.style.borderColor = 'var(--success)';
+                full.style.color = 'var(--success)';
+                full.textContent = '🎬 VIAJE COMPLETO';
+                full.onclick = () => { recordedVideo.pause(); JATAndroid.playInApp(0); };
+                clipSelector.appendChild(full);
+            }
             videoBlocks.forEach((b, i) => {
                 if (!b.blobUrl) return;
                 const tab = document.createElement('div');
@@ -1700,14 +1709,17 @@
         recordedVideo.addEventListener('error', () => {
             const e = $('videoError');
             e.textContent = IS_APP
-                ? 'Este clip no se puede ver aquí. Toca "▶ Abrir en reproductor".'
+                ? 'Toca "⛶ Ver en grande" para verlo en el reproductor de JAT Drive.'
                 : 'Este clip no se puede reproducir en este navegador.';
             e.style.display = 'flex';
         });
 
+        // Reproductor propio de JAT Drive (pantalla completa, con velocidad y hora)
         $('btnOpenExternal').addEventListener('click', () => {
             const b = videoBlocks[selectedBlockIndex];
-            if (b && IS_APP && !JATAndroid.openClipExternal(b.id)) toast('⚠️ No se pudo abrir el clip');
+            if (!b || !IS_APP) return;
+            recordedVideo.pause();
+            if (!JATAndroid.playInApp(b.id)) toast('⚠️ No se pudo abrir el video');
         });
 
         recordedVideo.addEventListener('timeupdate', () => {
@@ -2029,6 +2041,7 @@
 
         // --- 5b. GRABADOR NATIVO (app Android: graba aunque se apague la pantalla) ---
         let appPoll = null;
+        let tripUnido = false;
         let appStopping = false;
 
         function appSetRecordingUi(on) {
@@ -2126,6 +2139,7 @@
             totalDistanceKm = t.distancia_km || 0;
             maxSpeedKmh = t.velocidad_max_kmh || 0;
             tripRoute = t.ruta_completa || [];
+            tripUnido = !!(t.unido && t.videoUnico);
             videoBlocks = t.bloques.map(b => ({
                 id: b.id,
                 blob: null,

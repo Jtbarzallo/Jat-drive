@@ -93,23 +93,15 @@ class Puente(private val act: MainActivity) {
         return j.toString()
     }
 
-    /** Abre el clip en el reproductor de vídeo del celular. */
+    /** Reproduce dentro de JAT Drive: una parte (id) o el viaje completo (id = 0). */
     @JavascriptInterface
-    fun openClipExternal(id: Int): Boolean {
+    fun playInApp(id: Int): Boolean {
         val v = viajeActual() ?: return false
-        val b = v.bloques.firstOrNull { it.id == id } ?: return false
-        if (!b.archivo.isFile) return false
-        return try {
-            val uri = androidx.core.content.FileProvider.getUriForFile(act, act.packageName + ".archivos", b.archivo)
-            val i = Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, "video/mp4")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            i.clipData = android.content.ClipData.newRawUri("clip", uri)
-            act.startActivity(i)
-            true
-        } catch (e: Exception) {
-            false
-        }
+        val i = Intent(act, ReproductorActivity::class.java)
+            .putExtra(ReproductorActivity.EXTRA_DIR, v.dir.path)
+            .putExtra(ReproductorActivity.EXTRA_BLOQUE, id)
+        act.runOnUiThread { act.startActivity(i) }
+        return true
     }
 
     @JavascriptInterface

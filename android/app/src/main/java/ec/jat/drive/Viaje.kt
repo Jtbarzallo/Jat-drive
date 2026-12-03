@@ -132,6 +132,7 @@ class Viaje(val id: String, val dir: File, val inicioIso: String) {
     /** true = el viaje se entrega como un solo vídeo */
     @Volatile var modoUnico = false
     @Volatile var unido = false
+    @Volatile var videoUnico: String? = null
 
     fun totalIncidentes(): Int = synchronized(bloques) { bloques.sumOf { it.incidentes.size } }
 
@@ -147,6 +148,7 @@ class Viaje(val id: String, val dir: File, val inicioIso: String) {
             .put("reporteUri", reporteUri ?: JSONObject.NULL)
             .put("contador", contador)
             .put("modoUnico", modoUnico).put("unido", unido)
+            .put("videoUnico", videoUnico ?: JSONObject.NULL)
             .put("ruta_completa", JSONArray().apply { r.forEach { put(JSONArray().put(it[0]).put(it[1])) } })
             .put("bloques", JSONArray().apply { lista.forEach { put(it.json()) } })
     }
@@ -171,6 +173,7 @@ class Viaje(val id: String, val dir: File, val inicioIso: String) {
             v.contador = j.optInt("contador")
             v.modoUnico = j.optBoolean("modoUnico")
             v.unido = j.optBoolean("unido")
+            v.videoUnico = if (j.isNull("videoUnico")) null else j.optString("videoUnico")
             j.optJSONArray("ruta_completa")?.let { a ->
                 for (i in 0 until a.length()) {
                     val p = a.getJSONArray(i); v.ruta.add(doubleArrayOf(p.getDouble(0), p.getDouble(1)))
