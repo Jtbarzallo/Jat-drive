@@ -57,7 +57,15 @@
 - [x] Registro de errores (inicio, cada bloque con tamaño y si es válido, errores de cámara, cierres de Android) en Descargas/JATDrive/JAT-Drive_registro.txt.
 - [x] Arreglo de dos causas probables del corte: la vista previa ahora se cambia al instante al apagar la pantalla y el "lector vacío" ya no se cierra mientras la cámara lo usa.
 
+## Hechas (v1.0.8 — 2026-12-02)
+- [x] Pantalla de manejo negra (opción A): velocímetro gigante, REC + tiempo + bloque, hora, GPS, km e incidentes.
+- [x] Botones grandes: ⚠️ INCIDENTE, 👁 CÁMARA (muestra la cámara 10 s) y ⏹ MANTENER 2 s para terminar (un toque corto no detiene).
+- [x] Fin automático al apagar el carro: si el celular deja de cargar 2 min, el viaje termina solo; aviso con cuenta regresiva y botón "Seguir grabando". Ajuste para apagarlo.
+- [x] Resumen al terminar: tiempo, km e incidentes, y luego clips y mapa.
+
 ## Pendientes / ideas
+- [ ] Brillo bajo automático de noche en la pantalla de manejo.
+- [ ] Aviso de límite de velocidad (idea B).
 - [ ] Reparar clips dañados (reconstruir el índice MP4 usando un clip bueno del mismo celular).
 - [ ] Volver a poner el sello dentro del vídeo sin trabarlo (probar con OverlayEffect con cola o a 1 cuadro por segundo).
 - [ ] Subida directa a OneDrive desde JAT Drive (necesita registrar la app en Microsoft/Azure).

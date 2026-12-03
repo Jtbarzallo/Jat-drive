@@ -102,6 +102,51 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
     private var conAudio = true
     private var subirNube = true
     private var diasGaleria = 7
+    private var finAlDesconectar = true
+
+    // ---------- Fin automático al quitar el cargador (carro apagado) ----------
+    private val ESPERA_SIN_CARGA_MS = 120000L
+    @Volatile private var cargoEnElViaje = false
+    @Volatile private var finProgramadoEn = 0L
+    private val finPorCargador = Runnable {
+        if (grabando && !deteniendo && finProgramadoEn > 0) {
+            Registro.escribir("Sin cargador 2 min: el viaje termina solo")
+            detener()
+        }
+    }
+    private val receptorCarga = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            when (i.action) {
+                Intent.ACTION_POWER_CONNECTED -> {
+                    cargoEnElViaje = true
+                    if (finProgramadoEn > 0) Registro.escribir("Cargador conectado otra vez: sigue grabando")
+                    cancelarFinAutomatico()
+                }
+                Intent.ACTION_POWER_DISCONNECTED -> {
+                    if (finAlDesconectar && cargoEnElViaje && grabando && !deteniendo) {
+                        Registro.escribir("Cargador desconectado: termina en 2 min si no vuelve")
+                        finProgramadoEn = SystemClock.elapsedRealtime() + ESPERA_SIN_CARGA_MS
+                        h.removeCallbacks(finPorCargador)
+                        h.postDelayed(finPorCargador, ESPERA_SIN_CARGA_MS)
+                        actualizarNotificacion()
+                    }
+                }
+            }
+        }
+    }
+
+    fun cancelarFinAutomatico() {
+        h.removeCallbacks(finPorCargador)
+        if (finProgramadoEn > 0) {
+            finProgramadoEn = 0
+            actualizarNotificacion()
+        }
+    }
+
+    private fun estaCargando(): Boolean {
+        val bm = getSystemService(BATTERY_SERVICE) as android.os.BatteryManager
+        return bm.isCharging
+    }
 
     // ---------- Estado ----------
     lateinit var viaje: Viaje
@@ -174,6 +219,7 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
             conAudio = j.optBoolean("recordAudio", true)
             subirNube = j.optBoolean("cloudUpload", true)
             diasGaleria = j.optInt("cloudKeepDays", 7)
+            finAlDesconectar = j.optBoolean("autoStopCharger", true)
         } catch (_: Exception) {
         }
     }
@@ -214,6 +260,12 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
         viaje.guardar()
 
         iniciarSensores()
+        cargoEnElViaje = estaCargando()
+        finProgramadoEn = 0
+        ContextCompat.registerReceiver(this, receptorCarga, android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_POWER_CONNECTED)
+            addAction(Intent.ACTION_POWER_DISCONNECTED)
+        }, ContextCompat.RECEIVER_NOT_EXPORTED)
         iniciarCamara()
         h.postDelayed(refrescarNoti, 15000)
     }
@@ -467,6 +519,8 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
             Registro.escribir("Detener pedido")
             if (!grabando) { stopSelf(); return@post }
             deteniendo = true
+            h.removeCallbacks(finPorCargador)
+            finProgramadoEn = 0
             h.removeCallbacks(rotar)
             h.removeCallbacks(refrescarNoti)
             val g = grabacion
@@ -488,6 +542,7 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
         grabando = false
         viaje.finIso = isoAhora()
         detenerSensores()
+        try { unregisterReceiver(receptorCarga) } catch (_: Exception) {}
         try { proveedor?.unbindAll() } catch (_: Exception) {}
         efecto?.close(); efecto = null
         hiloSello?.quitSafely(); hiloSello = null
@@ -518,6 +573,7 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
 
     override fun onDestroy() {
         Registro.escribir("Grabador cerrado por Android · grabando=$grabando")
+        try { unregisterReceiver(receptorCarga) } catch (_: Exception) {}
         Registro.respaldar()
         if (grabando) {
             try { grabacion?.stop() } catch (_: Exception) {}
@@ -681,6 +737,7 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
         .put("maxSpeed", viaje.velMax)
         .put("incidents", viaje.totalIncidentes())
         .put("flash", System.currentTimeMillis() < avisoHasta)
+        .put("autoStopIn", if (finProgramadoEn > 0) ((finProgramadoEn - SystemClock.elapsedRealtime()) / 1000).coerceAtLeast(0) else 0)
 
     // ---------- Notificación ----------
     private fun crearCanal() {
@@ -704,7 +761,8 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
         )
         val texto = if (this::viaje.isInitialized) {
             val min = (SystemClock.elapsedRealtime() - inicioViaje) / 60000
-            "Bloque ${bloqueActual?.id ?: 1} · $min min · ${"%.1f".format(viaje.distanciaKm)} km · ⚠️ ${viaje.totalIncidentes()}"
+            (if (finProgramadoEn > 0) "🔌 Sin cargador: termina en 2 min · " else "") +
+                "Bloque ${bloqueActual?.id ?: 1} · $min min · ${"%.1f".format(viaje.distanciaKm)} km · ⚠️ ${viaje.totalIncidentes()}"
         } else "Iniciando cámara…"
         val nb = Notification.Builder(this, CANAL)
             .setSmallIcon(R.drawable.ic_noti)

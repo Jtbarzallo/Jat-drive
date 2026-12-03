@@ -48,6 +48,11 @@ class Puente(private val act: MainActivity) {
     }
 
     @JavascriptInterface
+    fun cancelAutoStop() {
+        GrabadorService.activo?.let { s -> act.runOnUiThread { s.cancelarFinAutomatico() } }
+    }
+
+    @JavascriptInterface
     fun markIncident() {
         GrabadorService.activo?.marcarIncidente("Marcado manualmente", false)
     }

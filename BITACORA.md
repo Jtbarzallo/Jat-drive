@@ -44,3 +44,8 @@
 - Reporte final del viaje 20:21: terminó bien (20:34), 3 bloques cerrados y copiados a Películas/JATDrive. La grabación NO se cortó.
 - El B1 dañado que mandó Jorge era una copia hecha mientras el bloque todavía se grababa (la v1.0.6 lo permitía). La v1.0.7 ya no copia bloques sin cerrar.
 - Los huecos de GPS de ese viaje son por estar bajo techo (8 m recorridos).
+
+## 2026-12-02 · v1.0.8 — pantalla de manejo
+- Jorge eligió la idea A (número gigante en pantalla negra) y preguntó cómo indicar el fin del viaje. Aceptó: mantener ⏹ 2 s + notificación + fin automático al quitar el cargador 2 min.
+- El fin automático solo se activa si el celular estuvo cargando durante el viaje (si graba sin cargador, no se detiene solo).
+- Queda anotado en el registro (Descargas/JATDrive/JAT-Drive_registro.txt) cuándo se desconecta/conecta el cargador.

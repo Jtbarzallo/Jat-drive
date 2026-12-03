@@ -438,6 +438,54 @@
             box-shadow: 0 0 12px var(--danger);
         }
 
+        /* PANTALLA DE MANEJO (negra con velocímetro) */
+        #driveView {
+            position: fixed; inset: 0; z-index: 900; background: #000; color: #fff;
+            display: none; flex-direction: row; padding: 14px;
+            padding-top: max(14px, env(safe-area-inset-top)); gap: 12px;
+        }
+        #driveView.open { display: flex; }
+        #driveView.peek { background: transparent; }
+        #driveView.peek .drive-main { opacity: 0.35; }
+        .drive-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+        .drive-top { display: flex; justify-content: space-between; align-items: center; font-size: 1rem; font-weight: 800; }
+        .drive-rec { color: var(--danger); display: flex; align-items: center; gap: 8px; }
+        .drive-rec i { width: 12px; height: 12px; border-radius: 50%; background: var(--danger); display: inline-block; animation: pulse 1.5s infinite; }
+        .drive-info { color: var(--text-muted); text-align: right; line-height: 1.3; }
+        .drive-speed { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        #driveSpeed { font-size: min(42vh, 30vw); font-weight: 900; line-height: 0.9; color: var(--accent); font-variant-numeric: tabular-nums; }
+        .drive-unit { font-size: 1.3rem; color: var(--text-muted); font-weight: 800; }
+        .drive-bottom { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 1rem; font-weight: 700; }
+        .drive-side { width: 132px; display: flex; flex-direction: column; gap: 10px; }
+        .drive-btn {
+            flex: 1; border-radius: 18px; border: 3px solid #333; background: #111; color: #fff;
+            font-size: 1rem; font-weight: 900; display: flex; flex-direction: column; justify-content: center;
+            align-items: center; gap: 4px; position: relative; overflow: hidden; touch-action: none; cursor: pointer;
+        }
+        .drive-btn span { font-size: 2rem; position: relative; }
+        .drive-btn b { position: relative; }
+        .drive-btn.inc { border-color: var(--warning); color: var(--warning); background: rgba(255,149,0,0.12); flex: 1.4; }
+        .drive-btn.inc:active { background: var(--warning); color: #000; }
+        .drive-btn.stop .fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; background: var(--danger); opacity: 0.75; }
+        .drive-btn.stop.holding .fill { height: 100%; transition: height 2s linear; }
+        .drive-btn.peek { flex: 0.6; font-size: 0.85rem; }
+        .drive-btn.peek span { font-size: 1.3rem; }
+        #driveAutoStop {
+            display: none; position: absolute; left: 14px; right: 160px; bottom: 54px;
+            background: rgba(255,59,48,0.18); border: 2px solid var(--danger); border-radius: 14px;
+            padding: 10px 12px; font-weight: 800; align-items: center; justify-content: space-between; gap: 10px;
+        }
+        #driveAutoStop button { background: var(--danger); color: #fff; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 900; font-size: 0.95rem; }
+        @media (orientation: portrait) {
+            #driveView { flex-direction: column; }
+            .drive-side { width: auto; flex-direction: row; height: 120px; }
+            #driveSpeed { font-size: 38vw; }
+            #driveAutoStop { right: 14px; bottom: 150px; }
+        }
+        #summaryModal .big { font-size: 1.6rem; font-weight: 900; color: var(--accent); }
+        #summaryModal .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; margin: 14px 0; }
+        #summaryModal small { color: var(--text-muted); font-weight: 700; }
+
         /* APP ANDROID: la cámara nativa se ve detrás de la página */
         body.app { background: transparent; }
         body.app .camera-container { background: transparent; }
@@ -690,6 +738,11 @@
                 </div>
             </div>
 
+            <div id="autoStopSection" class="setting" style="display:none;">
+                <div>🔌 Terminar al apagar el carro<small>Si el celular deja de cargar 2 minutos, el viaje termina solo</small></div>
+                <input type="checkbox" id="setAutoStop">
+            </div>
+
             <div id="updateSection" style="display:none; padding:12px 0; border-bottom:1px solid var(--border);">
                 <div style="font-size:0.95rem; font-weight:700;">🔄 Actualizaciones<small id="updVersion" style="display:block; color:var(--text-muted); font-weight:500; font-size:0.78rem; margin-top:2px;"></small></div>
                 <div class="setting" style="border:none; padding:10px 0;">
@@ -713,6 +766,47 @@
                 JAT – Jorge Andrés Toledo · Cuenca, Ecuador · diciembre 2026<br>
                 <b>JAT Drive</b> <span id="appVersionLabel">v1.0 (web)</span>
             </div>
+        </div>
+    </div>
+
+    <!-- PANTALLA DE MANEJO -->
+    <div id="driveView">
+        <div class="drive-main">
+            <div class="drive-top">
+                <div class="drive-rec"><i></i><span id="driveRec">REC 00:00 · B1</span></div>
+                <div class="drive-info"><span id="driveClock">--:--</span><br><span id="driveGps">GPS…</span></div>
+            </div>
+            <div class="drive-speed">
+                <div id="driveSpeed">0</div>
+                <div class="drive-unit">km/h</div>
+            </div>
+            <div class="drive-bottom">
+                <span id="driveKm">0.0 km</span>
+                <span id="driveInc"></span>
+            </div>
+        </div>
+        <div class="drive-side">
+            <button id="driveIncBtn" class="drive-btn inc"><span>⚠️</span><b>INCIDENTE</b></button>
+            <button id="drivePeekBtn" class="drive-btn peek"><span>👁</span><b>CÁMARA</b></button>
+            <button id="driveStopBtn" class="drive-btn stop"><div class="fill"></div><span>⏹</span><b id="driveStopTxt">MANTENER</b></button>
+        </div>
+        <div id="driveAutoStop">
+            <span id="driveAutoStopTxt">🔌 Cargador desconectado</span>
+            <button id="btnCancelAutoStop">Seguir grabando</button>
+        </div>
+    </div>
+
+    <!-- RESUMEN DEL VIAJE -->
+    <div id="summaryModal" class="modal-bg">
+        <div class="modal" style="text-align:center;">
+            <h2>✅ Viaje guardado</h2>
+            <div class="grid">
+                <div><div class="big" id="sumTime">0 min</div><small>tiempo</small></div>
+                <div><div class="big" id="sumKm">0 km</div><small>distancia</small></div>
+                <div><div class="big" id="sumInc" style="color:var(--warning);">0</div><small>incidentes</small></div>
+            </div>
+            <div id="sumNote" class="storage-info" style="margin-bottom:12px;"></div>
+            <button id="btnSumOk" class="btn btn-primary" style="width:100%; padding:14px; font-size:1rem;">Ver clips y mapa</button>
         </div>
     </div>
 
@@ -755,7 +849,8 @@
             recordAudio: true,
             autoUpdate: true,        // Buscar actualización al abrir la app
             cloudUpload: true,       // Copiar todo el viaje a Películas/JATDrive (OneDrive lo sube por WiFi)
-            cloudKeepDays: 7         // Días que los vídeos quedan en el celular después
+            cloudKeepDays: 7,        // Días que los vídeos quedan en el celular después
+            autoStopCharger: true    // Terminar el viaje si deja de cargar 2 min (carro apagado)
         };
         const IS_APP = typeof window.JATAndroid !== 'undefined';
         const INCIDENT_COOLDOWN_MS = 8000;   // Evita marcar 20 incidentes por un solo bache
@@ -1279,6 +1374,7 @@
             btnToggleRecord.classList.add('is-recording');
             btnMarkIncident.disabled = false;
             btnOpenLast.disabled = true;
+            openDrive();
             statusBadge.textContent = "GRABANDO";
             statusBadge.classList.add('recording');
             $('hudDistance').textContent = '0.0 km';
@@ -1492,6 +1588,7 @@
                 downloadBlob(buildReportBlob(), `JAT-Drive_reporte_${tripId}.json`);
             }
             openReview();
+            showSummary(new Date(tripEndIso).getTime() - tripStartTime, totalDistanceKm, countIncidents());
         }
 
         // --- 3. REVISIÓN POST-VIAJE ---
@@ -1781,6 +1878,9 @@
             showStorageInfo();
             if (IS_APP) {
                 $('cloudSection').style.display = 'block';
+                $('autoStopSection').style.display = 'flex';
+                $('setAutoStop').checked = settings.autoStopCharger;
+                $('setAutoStop').disabled = lock;
                 $('setCloud').checked = settings.cloudUpload;
                 $('setCloudDays').value = String(settings.cloudKeepDays);
                 $('setCloud').disabled = lock;
@@ -1806,6 +1906,7 @@
                 settings.autoUpdate = $('setAutoUpdate').checked;
                 settings.cloudUpload = $('setCloud').checked;
                 settings.cloudKeepDays = +$('setCloudDays').value;
+                settings.autoStopCharger = $('setAutoStop').checked;
             }
             saveSettings();
             $('settingsModal').classList.remove('open');
@@ -1819,12 +1920,114 @@
 
         $('btnRetryCam').addEventListener('click', initCamera);
 
+        // --- 5a. PANTALLA DE MANEJO ---
+        const driveView = $('driveView');
+        let driveTimer = null;
+        let peekTimer = null;
+        let lastStatus = null;
+
+        function openDrive() {
+            driveView.classList.add('open');
+            driveView.classList.remove('peek');
+            clearInterval(driveTimer);
+            driveTimer = setInterval(refreshDrive, 500);
+            refreshDrive();
+        }
+
+        function closeDrive() {
+            driveView.classList.remove('open', 'peek');
+            clearInterval(driveTimer);
+            clearTimeout(peekTimer);
+            $('driveAutoStop').style.display = 'none';
+        }
+
+        function refreshDrive() {
+            const d = new Date();
+            $('driveClock').textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+            $('driveSpeed').textContent = liveSpeedEl.textContent;
+            $('driveRec').textContent = `REC ${liveTimerEl.textContent} · ${blockBadge.textContent.replace('BLOQUE ', 'B')}`;
+            $('driveGps').textContent = gpsAccuracyEl.textContent;
+            $('driveKm').textContent = $('hudDistance').textContent;
+            const inc = lastStatus ? (lastStatus.incidents || 0) : countIncidents();
+            $('driveInc').textContent = inc ? `⚠️ ${inc}` : '';
+            // Aviso de fin automático (cargador desconectado)
+            const box = $('driveAutoStop');
+            if (lastStatus && lastStatus.autoStopIn > 0) {
+                const s = lastStatus.autoStopIn;
+                $('driveAutoStopTxt').textContent = `🔌 Sin cargador: el viaje termina en ${Math.floor(s / 60)}:${pad(s % 60)}`;
+                box.style.display = 'flex';
+            } else {
+                box.style.display = 'none';
+            }
+        }
+
+        function driveFlash() {
+            driveView.style.boxShadow = 'inset 0 0 0 10px var(--warning)';
+            setTimeout(() => { driveView.style.boxShadow = ''; }, 1500);
+        }
+
+        $('driveIncBtn').addEventListener('click', () => {
+            if (IS_APP) appMarkIncident(); else triggerIncident("Marcado manualmente", false);
+            driveFlash();
+            if (navigator.vibrate) navigator.vibrate(150);
+        });
+
+        $('drivePeekBtn').addEventListener('click', () => {
+            driveView.classList.add('peek');
+            clearTimeout(peekTimer);
+            peekTimer = setTimeout(() => driveView.classList.remove('peek'), 10000);
+        });
+
+        // ⏹ Mantener presionado 2 segundos para terminar el viaje
+        (function () {
+            const btn = $('driveStopBtn');
+            let holdTimer = null;
+            const start = (e) => {
+                e.preventDefault();
+                btn.classList.add('holding');
+                $('driveStopTxt').textContent = 'SIGUE…';
+                holdTimer = setTimeout(() => {
+                    cancel();
+                    if (navigator.vibrate) navigator.vibrate([100, 60, 100]);
+                    btnToggleRecord.click();
+                }, 2000);
+            };
+            const cancel = () => {
+                clearTimeout(holdTimer);
+                btn.classList.remove('holding');
+                $('driveStopTxt').textContent = 'MANTENER';
+            };
+            btn.addEventListener('pointerdown', start);
+            ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, cancel));
+            btn.addEventListener('contextmenu', (e) => e.preventDefault());
+        })();
+
+        $('btnCancelAutoStop').addEventListener('click', () => {
+            if (IS_APP && JATAndroid.cancelAutoStop) JATAndroid.cancelAutoStop();
+            $('driveAutoStop').style.display = 'none';
+        });
+
+        function showSummary(ms, km, inc) {
+            closeDrive();
+            const min = Math.max(1, Math.round(ms / 60000));
+            $('sumTime').textContent = min >= 60 ? `${Math.floor(min / 60)} h ${min % 60}` : `${min} min`;
+            $('sumKm').textContent = `${(km || 0).toFixed(1)} km`;
+            $('sumInc').textContent = inc || 0;
+            $('sumNote').textContent = IS_APP
+                ? (settings.cloudUpload ? 'Clips en Películas/JATDrive (se suben a OneDrive con WiFi). Incidentes y reporte en Descargas/JATDrive.' : 'Incidentes y reporte en Descargas/JATDrive.')
+                : 'Reporte e incidentes en Descargas.';
+            $('summaryModal').classList.add('open');
+        }
+
+        $('btnSumOk').addEventListener('click', () => $('summaryModal').classList.remove('open'));
+
         // --- 5b. GRABADOR NATIVO (app Android: graba aunque se apague la pantalla) ---
         let appPoll = null;
         let appStopping = false;
 
         function appSetRecordingUi(on) {
             isRecording = on;
+            if (on) openDrive(); else closeDrive();
             btnToggleRecord.classList.toggle('is-recording', on);
             btnMarkIncident.disabled = !on;
             btnOpenLast.disabled = on;
@@ -1843,6 +2046,7 @@
 
         function appStopTrip() {
             appStopping = true;
+            $('driveStopTxt').textContent = 'GUARDANDO…';
             statusBadge.textContent = 'GUARDANDO…';
             statusBadge.classList.remove('recording');
             btnMarkIncident.disabled = true;
@@ -1865,6 +2069,7 @@
         function appTick() {
             let st;
             try { st = JSON.parse(JATAndroid.status()); } catch (e) { return; }
+            if (st.recording) lastStatus = st;
             if (st.recording) {
                 if (!isRecording) appSetRecordingUi(true);
                 if (st.stopping) { statusBadge.textContent = 'GUARDANDO…'; statusBadge.classList.remove('recording'); }
@@ -1882,11 +2087,17 @@
                     setTimeout(() => { incidentFlash.style.display = 'none'; }, 2000);
                 }
             } else if (isRecording) {
-                // El viaje terminó (desde la app o desde la notificación)
+                // El viaje terminó (desde la app, la notificación o al quitar el cargador)
                 clearInterval(appPoll);
                 appSetRecordingUi(false);
                 appStopping = false;
-                if (loadTripFromApp()) { statusBadge.textContent = 'REVISIÓN'; openReview(); }
+                const ls = lastStatus || {};
+                lastStatus = null;
+                if (loadTripFromApp()) {
+                    statusBadge.textContent = 'REVISIÓN';
+                    openReview();
+                    showSummary(ls.elapsedMs || 0, totalDistanceKm, countIncidents());
+                }
                 refreshLastTripButton();
             } else {
                 clearInterval(appPoll);
@@ -1983,10 +2194,12 @@
 
         // Botón "atrás" del celular (lo llama la app Android)
         window.jatBack = () => {
+            if ($('summaryModal').classList.contains('open')) { $('summaryModal').classList.remove('open'); return true; }
             if ($('updateModal').classList.contains('open')) { $('updateModal').classList.remove('open'); return true; }
             if ($('settingsModal').classList.contains('open')) { $('settingsModal').classList.remove('open'); return true; }
             if (reviewView.classList.contains('active')) { $('btnNewTrip').click(); return true; }
-            if (isRecording) { toast('Detén la grabación antes de salir.'); return true; }
+            if (driveView.classList.contains('peek')) { driveView.classList.remove('peek'); return true; }
+            if (isRecording && !IS_APP) { toast('Detén la grabación antes de salir.'); return true; }
             return false;
         };
 
