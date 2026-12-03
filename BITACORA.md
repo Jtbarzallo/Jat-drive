@@ -34,3 +34,8 @@
 - Jorge reportó: el vídeo se traba, como TV con mal internet, en cámara lenta cuadro por cuadro. Celular en soporte horizontal. Clip de 5 min pesaba 503 MB.
 - Causa probable: el sello dibujado en cada cuadro (OverlayEffect) + bitrate muy alto. Se quitó el sello del vídeo, se fijó 30 fps y 6 Mbps.
 - Respaldo: el .srt con fecha/velocidad/GPS se guarda junto a cada clip en Descargas/JATDrive.
+
+## 2026-12-02 · v1.0.7
+- Jorge mandó B1 (20:21, v1.0.6) y B5 (18:52) + reportes. Ambos MP4 sin "moov" (no cerrados). B1: grabación cortada a 2:16 sin cerrar, viaje sin fin. B5: el GPS dejó de registrar a los 9 s.
+- Se agregó registro de errores con respaldo en Descargas/JATDrive y control de validez de cada MP4 antes de copiarlo.
+- Cambios para que no se corte: cambio inmediato de la vista previa al apagar pantalla; el lector vacío se cierra solo cuando la cámara lo suelta; vista previa vuelve a modo compatible.

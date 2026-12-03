@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
             .build()
 
         vista = PreviewView(this).apply {
-            implementationMode = PreviewView.ImplementationMode.PERFORMANCE
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
             scaleType = PreviewView.ScaleType.FILL_CENTER
             setBackgroundColor(Color.BLACK)
         }

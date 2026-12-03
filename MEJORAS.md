@@ -50,7 +50,15 @@
 - [x] "Abrir en reproductor" sin selector (el reproductor de Xiaomi daba error).
 - [x] Vista previa más liviana (modo rendimiento).
 
+## Hechas (v1.0.7 — 2026-12-02)
+- [x] Diagnóstico de los clips que no abrían: el MP4 no tenía su índice final ("moov") porque la grabación se cortó sin cerrarse.
+- [x] Nunca se copia a Descargas ni a Películas un clip sin cerrar o dañado.
+- [x] La revisión marca los clips dañados con ❌ y lo explica (el recorrido en el mapa sí queda).
+- [x] Registro de errores (inicio, cada bloque con tamaño y si es válido, errores de cámara, cierres de Android) en Descargas/JATDrive/JAT-Drive_registro.txt.
+- [x] Arreglo de dos causas probables del corte: la vista previa ahora se cambia al instante al apagar la pantalla y el "lector vacío" ya no se cierra mientras la cámara lo usa.
+
 ## Pendientes / ideas
+- [ ] Reparar clips dañados (reconstruir el índice MP4 usando un clip bueno del mismo celular).
 - [ ] Volver a poner el sello dentro del vídeo sin trabarlo (probar con OverlayEffect con cola o a 1 cuadro por segundo).
 - [ ] Subida directa a OneDrive desde JAT Drive (necesita registrar la app en Microsoft/Azure).
 - [ ] Confirmar en el Redmi que el sello sale derecho en vertical y horizontal.

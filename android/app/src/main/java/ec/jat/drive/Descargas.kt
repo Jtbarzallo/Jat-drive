@@ -86,6 +86,8 @@ object Descargas {
 
     /** Copia el clip y, al lado, sus subtítulos .srt con fecha, hora, velocidad y GPS. */
     fun copiarClip(c: Context, b: Bloque): Boolean {
+        // Nunca copiar un clip sin cerrar: quedaría dañado
+        if (!b.terminado || !b.esValido()) return false
         val ok = copiar(c, b.archivo, b.nombreDescarga(), "video/mp4")
         if (ok) texto(c, b.nombreDescarga().removeSuffix(".mp4") + ".srt", b.srt(), null, "application/x-subrip")
         return ok

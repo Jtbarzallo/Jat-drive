@@ -63,6 +63,10 @@ class Bloque(val id: Int, val inicioIso: String, val archivo: File) {
     @Volatile var terminado = false
     @Volatile var exportado = false
     @Volatile var enGaleria = false
+    /** null = aún no revisado */
+    @Volatile var valido: Boolean? = null
+
+    fun esValido(): Boolean = valido ?: Mp4.valido(archivo).also { if (terminado) valido = it }
 
     fun nombreDescarga(): String {
         val ms = try {

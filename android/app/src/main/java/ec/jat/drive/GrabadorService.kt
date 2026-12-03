@@ -181,6 +181,7 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
     @SuppressLint("WakelockTimeout")
     private fun iniciar(ajustes: String?) {
         leerAjustes(ajustes)
+        Registro.escribir("=== INICIO DE VIAJE v${Actualizador.versionActual(this).first} · bloque ${bloqueMs / 1000}s · audio=$conAudio · nube=$subirNube")
         activo = this
         grabando = true
         deteniendo = false
@@ -258,6 +259,7 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
                 aplicarVista()
                 nuevoBloque()
             } catch (e: Exception) {
+                Registro.escribir("ERROR cámara: ${android.util.Log.getStackTraceString(e)}")
                 avisarError("No se pudo abrir la cámara: ${e.message}")
                 detener()
             }
@@ -266,8 +268,13 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
 
     /** Pone la vista previa en la pantalla, o en un "lector vacío" si la pantalla no está visible. */
     fun aplicarVista() {
-        h.post {
-            val pv = preview ?: return@post
+        // Se hace al instante si ya estamos en el hilo principal (antes de que la pantalla suelte su superficie)
+        if (Looper.myLooper() == Looper.getMainLooper()) cambiarSuperficie() else h.post { cambiarSuperficie() }
+    }
+
+    private fun cambiarSuperficie() {
+        run {
+            val pv = preview ?: return
             val pantalla = vistaPantalla
             if (pantalla != null) {
                 pv.setSurfaceProvider(ContextCompat.getMainExecutor(this), pantalla)
@@ -277,9 +284,9 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
                         pedido.resolution.width, pedido.resolution.height, ImageFormat.PRIVATE, 2
                     )
                     r.setOnImageAvailableListener({ it.acquireLatestImage()?.close() }, h)
-                    lectorVacio?.close()
                     lectorVacio = r
-                    pedido.provideSurface(r.surface, ContextCompat.getMainExecutor(this)) { }
+                    // Se cierra solo cuando la cámara ya no lo usa (cerrarlo antes cortaba la grabación)
+                    pedido.provideSurface(r.surface, ContextCompat.getMainExecutor(this)) { r.close() }
                 }
             }
         }
@@ -304,11 +311,13 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
         var pendiente = vc.output.prepareRecording(this, FileOutputOptions.Builder(b.archivo).build())
         if (conAudio && tienePermiso(Manifest.permission.RECORD_AUDIO)) pendiente = pendiente.withAudioEnabled()
         try {
+            Registro.escribir("Bloque B${b.id} empieza")
             grabacion = pendiente.start(ContextCompat.getMainExecutor(this)) { ev ->
                 if (ev is VideoRecordEvent.Finalize) bloqueTerminado(b, ev)
             }
             grabandoBloque = b
         } catch (e: IllegalStateException) {
+            Registro.escribir("B${b.id}: espera a que se cierre el bloque anterior")
             // La grabación anterior aún se está cerrando: se arranca al terminar
             synchronized(viaje.bloques) { viaje.bloques.remove(b) }
             viaje.contador -= 1
@@ -332,6 +341,13 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
     private fun bloqueTerminado(b: Bloque, ev: VideoRecordEvent.Finalize) {
         b.terminado = true
         val inesperado = (grabandoBloque === b) && grabando && !deteniendo
+        b.valido = Mp4.valido(b.archivo)
+        Registro.escribir(
+            "Bloque B${b.id} cerrado · ${b.archivo.length() / 1048576} MB · válido=${b.valido}" +
+                (if (ev.hasError()) " · ERROR ${ev.error} ${ev.cause?.message ?: ""}" else "") +
+                (if (inesperado) " · CORTE INESPERADO, se retoma" else "")
+        )
+        Thread { Registro.respaldar() }.start()
         if (!b.archivo.exists() || b.archivo.length() == 0L) {
             synchronized(viaje.bloques) { viaje.bloques.remove(b) }
         }
@@ -379,7 +395,7 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
 
     /** Copia el bloque a Películas/JATDrive para que OneDrive lo suba por WiFi. */
     private fun aGaleria(b: Bloque) {
-        if (b.enGaleria || !b.archivo.isFile) return
+        if (b.enGaleria || !b.archivo.isFile || b.valido == false) return
         val f = b.archivo
         val nombre = b.nombreDescarga()
         Thread {
@@ -448,6 +464,7 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
     fun detener() {
         h.post {
             if (deteniendo) return@post
+            Registro.escribir("Detener pedido")
             if (!grabando) { stopSelf(); return@post }
             deteniendo = true
             h.removeCallbacks(rotar)
@@ -467,6 +484,7 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
 
     private fun terminar() {
         if (!grabando) return
+        Registro.escribir("=== FIN DE VIAJE · ${viaje.contador} bloques · ${"%.1f".format(viaje.distanciaKm)} km")
         grabando = false
         viaje.finIso = isoAhora()
         detenerSensores()
@@ -488,7 +506,19 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
         }.start()
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        Registro.escribir("La app se quitó de recientes (el grabador sigue)")
+        super.onTaskRemoved(rootIntent)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        if (level >= 60) Registro.escribir("Android pide memoria (nivel $level)")
+        super.onTrimMemory(level)
+    }
+
     override fun onDestroy() {
+        Registro.escribir("Grabador cerrado por Android · grabando=$grabando")
+        Registro.respaldar()
         if (grabando) {
             try { grabacion?.stop() } catch (_: Exception) {}
             viaje.finIso = isoAhora()

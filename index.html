@@ -1528,7 +1528,7 @@
                 if (!b.blobUrl) return;
                 const tab = document.createElement('div');
                 tab.className = 'clip-tab' + (b.protected ? ' protected' : '') + (i === selectedBlockIndex ? ' active' : '');
-                tab.textContent = `${b.protected ? '⚠️ ' : ''}B${b.id} · ${timeLabel(b.startTimeIso)}`;
+                tab.textContent = `${b.broken ? '❌ ' : b.protected ? '⚠️ ' : ''}B${b.id} · ${timeLabel(b.startTimeIso)}`;
                 tab.onclick = () => selectBlock(i);
                 clipSelector.appendChild(tab);
             });
@@ -1547,9 +1547,16 @@
             renderClipTabs();
 
             $('videoError').style.display = 'none';
-            $('btnOpenExternal').style.display = IS_APP ? 'block' : 'none';
-            recordedVideo.src = b.blobUrl;
-            recordedVideo.load();
+            $('btnOpenExternal').style.display = IS_APP && !b.broken ? 'block' : 'none';
+            if (b.broken) {
+                recordedVideo.removeAttribute('src');
+                recordedVideo.load();
+                $('videoError').textContent = '❌ Este clip quedó dañado: la grabación se cortó antes de cerrarlo. El recorrido en el mapa sí está.';
+                $('videoError').style.display = 'flex';
+            } else {
+                recordedVideo.src = b.blobUrl;
+                recordedVideo.load();
+            }
             $('statLiveSpeed').textContent = '0 km/h';
             $('btnDownloadVideo').textContent = b.savedToFile ? 'Bajar otra vez' : 'Bajar Clip';
 
@@ -1566,7 +1573,7 @@
 
             drawBlockOnMap(b);
             const ctrl = $('btnDownloadIncidents');
-            const nProt = videoBlocks.filter(x => x.protected && (x.blob || x.fromApp)).length;
+            const nProt = videoBlocks.filter(x => x.protected && !x.broken && (x.blob || x.fromApp)).length;
             ctrl.disabled = nProt === 0;
             ctrl.textContent = `⚠️ Incid. (${nProt})`;
         }
@@ -1697,13 +1704,14 @@
         }
 
         $('btnDownloadJson').addEventListener('click', () => {
-            if (IS_APP) { toast(JATAndroid.exportReport() ? '💾 Reporte guardado en Descargas/JATDrive' : '⚠️ No se pudo guardar'); return; }
+            if (IS_APP) { toast(JATAndroid.exportReport() ? '💾 Reporte y registro guardados en Descargas/JATDrive' : '⚠️ No se pudo guardar'); return; }
             downloadBlob(buildReportBlob(), `JAT-Drive_reporte_${tripId}.json`);
         });
 
         $('btnDownloadVideo').addEventListener('click', () => {
             const b = videoBlocks[selectedBlockIndex];
             if (IS_APP && b) {
+                if (b.broken) { toast('❌ Ese clip está dañado y no se puede guardar.'); return; }
                 if (JATAndroid.exportClip(b.id)) {
                     b.savedToFile = true;
                     $('btnDownloadVideo').textContent = 'Bajar otra vez';
@@ -1905,7 +1913,9 @@
                 telemetry: b.telemetria || [],
                 incidents: b.incidentes || [],
                 protected: b.protegido,
-                savedToFile: b.exportado
+                savedToFile: b.exportado,
+                broken: b.valido === false,
+                live: !!b.grabando
             }));
             return true;
         }

@@ -77,6 +77,10 @@ class Puente(private val act: MainActivity) {
         for (i in 0 until lista.length()) {
             val b = lista.getJSONObject(i)
             if (!File(v.dir, b.getString("archivo")).isFile) continue
+            val blo = v.bloques.firstOrNull { it.id == b.getInt("id") }
+            val grabandoEste = GrabadorService.activo != null && blo != null && !blo.terminado
+            b.put("valido", grabandoEste || (blo?.let { it.terminado && it.esValido() } ?: false))
+            b.put("grabando", grabandoEste)
             b.put("url", act.servidor.prefijo + "${v.id}/${b.getString("archivo")}")
             salida.put(b)
         }
@@ -125,6 +129,7 @@ class Puente(private val act: MainActivity) {
 
     @JavascriptInterface
     fun exportReport(): Boolean {
+        Registro.respaldar()
         val v = viajeActual() ?: return false
         val uri = Descargas.texto(act, "JAT-Drive_reporte_${v.id}.json", v.json().toString(2), v.reporteUri)
         if (uri != null) { v.reporteUri = uri; if (GrabadorService.activo == null) v.guardar() }
