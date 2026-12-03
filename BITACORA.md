@@ -49,3 +49,8 @@
 - Jorge eligió la idea A (número gigante en pantalla negra) y preguntó cómo indicar el fin del viaje. Aceptó: mantener ⏹ 2 s + notificación + fin automático al quitar el cargador 2 min.
 - El fin automático solo se activa si el celular estuvo cargando durante el viaje (si graba sin cargador, no se detiene solo).
 - Queda anotado en el registro (Descargas/JATDrive/JAT-Drive_registro.txt) cuándo se desconecta/conecta el cargador.
+
+## 2026-12-03 · v1.0.9
+- Viaje 06:34–07:14 (14,2 km, máx 83 km/h): contador 9 bloques pero solo B1 de 50 s. Los bloques 2–9 se cerraron sin archivo (sin datos de cámara).
+- Causa más probable: al apagar la pantalla, la vista previa cambiaba al "lector vacío" y la cámara dejaba de entregar imagen.
+- Arreglo: grabar solo vídeo durante el viaje + vigilante que reinicia la cámara si no hay datos en 12 s. Jorge evaluaba desechar la app si no tenía solución.

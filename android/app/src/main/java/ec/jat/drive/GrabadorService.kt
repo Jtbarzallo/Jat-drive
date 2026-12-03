@@ -185,6 +185,30 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
     private var tono: ToneGenerator? = null
 
     private val rotar = Runnable { rotarBloque() }
+
+    // ---------- Vigilante: si la cámara deja de entregar vídeo, se reinicia ----------
+    @Volatile private var ultimoAvance = 0L
+    @Volatile private var ultimosBytes = 0L
+    private val vigilante = object : Runnable {
+        override fun run() {
+            if (!grabando || deteniendo) return
+            if (grabacion != null && SystemClock.elapsedRealtime() - ultimoAvance > 12000) {
+                reiniciarCamara("la cámara no entregó vídeo en 12 s")
+            }
+            h.postDelayed(this, 5000)
+        }
+    }
+
+    private fun reiniciarCamara(motivo: String) {
+        Registro.escribir("REINICIO DE CÁMARA: $motivo")
+        h.removeCallbacks(rotar)
+        grabandoBloque = null
+        try { grabacion?.stop() } catch (_: Exception) {}
+        grabacion = null
+        try { proveedor?.unbindAll() } catch (_: Exception) {}
+        ultimoAvance = SystemClock.elapsedRealtime() + 5000
+        h.postDelayed({ if (grabando && !deteniendo) iniciarCamara() }, 1500)
+    }
     private val refrescarNoti = object : Runnable {
         override fun run() {
             if (grabando) {
@@ -268,6 +292,8 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
         }, ContextCompat.RECEIVER_NOT_EXPORTED)
         iniciarCamara()
         h.postDelayed(refrescarNoti, 15000)
+        ultimoAvance = SystemClock.elapsedRealtime() + 10000
+        h.postDelayed(vigilante, 15000)
     }
 
     /** Antes de borrar viajes viejos, guarda en Descargas los incidentes que falten (regla de respaldo). */
@@ -289,9 +315,6 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
                 proveedor = p
                 p.unbindAll()
 
-                val pv = Preview.Builder().build()
-                preview = pv
-
                 // HD a 30 cuadros fijos y 6 Mbps: video fluido y ~45 MB por minuto
                 val rec = Recorder.Builder()
                     .setQualitySelector(
@@ -306,7 +329,10 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
 
                 // El sello ya no se dibuja en cada cuadro (trababa el video):
                 // la fecha, hora, velocidad y GPS van en un archivo de subtítulos .srt
-                val grupo = UseCaseGroup.Builder().addUseCase(pv).addUseCase(vc)
+                // Durante el viaje NO se usa vista previa: la pantalla va negra y así
+                // apagar/encender la pantalla no toca la cámara (antes la cortaba)
+                preview = null
+                val grupo = UseCaseGroup.Builder().addUseCase(vc)
                 camara = p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, grupo.build())
                 aplicarVista()
                 nuevoBloque()
@@ -364,7 +390,13 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
         if (conAudio && tienePermiso(Manifest.permission.RECORD_AUDIO)) pendiente = pendiente.withAudioEnabled()
         try {
             Registro.escribir("Bloque B${b.id} empieza")
+            ultimoAvance = SystemClock.elapsedRealtime()
+            ultimosBytes = 0
             grabacion = pendiente.start(ContextCompat.getMainExecutor(this)) { ev ->
+                if (ev is VideoRecordEvent.Status && grabandoBloque === b) {
+                    val bytes = ev.recordingStats.numBytesRecorded
+                    if (bytes > ultimosBytes) { ultimosBytes = bytes; ultimoAvance = SystemClock.elapsedRealtime() }
+                }
                 if (ev is VideoRecordEvent.Finalize) bloqueTerminado(b, ev)
             }
             grabandoBloque = b
@@ -519,6 +551,7 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
             Registro.escribir("Detener pedido")
             if (!grabando) { stopSelf(); return@post }
             deteniendo = true
+            h.removeCallbacks(vigilante)
             h.removeCallbacks(finPorCargador)
             finProgramadoEn = 0
             h.removeCallbacks(rotar)

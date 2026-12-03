@@ -63,6 +63,12 @@
 - [x] Fin automático al apagar el carro: si el celular deja de cargar 2 min, el viaje termina solo; aviso con cuenta regresiva y botón "Seguir grabando". Ajuste para apagarlo.
 - [x] Resumen al terminar: tiempo, km e incidentes, y luego clips y mapa.
 
+## Hechas (v1.0.9 — 2026-12-03)
+- [x] Arreglo grave: en el viaje de 06:34 (39 min) solo quedó 50 s de vídeo. Al apagar la pantalla se cambiaba la vista previa y la cámara dejaba de entregar imagen; los 8 bloques siguientes salieron vacíos.
+- [x] Durante el viaje se graba SOLO vídeo (sin vista previa): apagar/encender la pantalla ya no toca la cámara.
+- [x] Vigilante: si la cámara no entrega vídeo en 12 s, se reinicia sola y sigue grabando (queda en el registro).
+- [x] En la app se quitó el botón 👁 CÁMARA de la pantalla de manejo.
+
 ## Pendientes / ideas
 - [ ] Brillo bajo automático de noche en la pantalla de manejo.
 - [ ] Aviso de límite de velocidad (idea B).
