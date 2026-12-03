@@ -54,3 +54,8 @@
 - Viaje 06:34–07:14 (14,2 km, máx 83 km/h): contador 9 bloques pero solo B1 de 50 s. Los bloques 2–9 se cerraron sin archivo (sin datos de cámara).
 - Causa más probable: al apagar la pantalla, la vista previa cambiaba al "lector vacío" y la cámara dejaba de entregar imagen.
 - Arreglo: grabar solo vídeo durante el viaje + vigilante que reinicia la cámara si no hay datos en 12 s. Jorge evaluaba desechar la app si no tenía solución.
+
+## 2026-12-03 · v1.0.10 — un solo vídeo por viaje
+- Jorge vio que la app "Driver" graba bien en su Redmi y en un solo bloque; pidió investigarla, grabar en un solo bloque y decirle con honestidad si JAT Drive puede ser mejor.
+- Se agregó el modo "Todo el viaje (un solo vídeo)": partes internas de 5 min + unión al final (MediaExtractor/MediaMuxer, sin recomprimir). Si se corta, solo se pierde la última parte.
+- Respaldo: el vídeo unido queda en Películas/JATDrive (OneDrive), incidentes y reporte en Descargas/JATDrive.

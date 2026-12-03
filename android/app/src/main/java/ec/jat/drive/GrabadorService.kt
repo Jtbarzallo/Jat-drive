@@ -96,6 +96,10 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
     // ---------- Ajustes ----------
     private var bloqueMs = 120000L
     private var maxNormales = 5
+    /** Un solo vídeo por viaje (se graba en bloques internos de 5 min y se unen al final) */
+    private var unico = true
+    @Volatile var uniendo = false
+    @Volatile var unirPct = 0
     private var umbralG = 22.0
     private var conSello = true
     private var autoGuardar = true
@@ -235,7 +239,9 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
     private fun leerAjustes(txt: String?) {
         try {
             val j = JSONObject(txt ?: "{}")
-            bloqueMs = j.optLong("blockDurationMs", 120000L).coerceIn(30000L, 600000L)
+            val ms = j.optLong("blockDurationMs", 0L)
+            unico = ms == 0L
+            bloqueMs = if (unico) 300000L else ms.coerceIn(30000L, 600000L)
             maxNormales = j.optInt("maxNormalBlocks", 5).coerceIn(1, 50)
             umbralG = j.optDouble("gForceThreshold", 22.0)
             conSello = j.optBoolean("burnHud", true)
@@ -280,6 +286,7 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
         val id = sello(ahora)
         val dir = File(carpetaClips(this), id).apply { mkdirs() }
         viaje = Viaje(id, dir, isoAhora(ahora))
+        viaje.modoUnico = unico
         getSharedPreferences("jatdrive", MODE_PRIVATE).edit().putString("ultimo_viaje", id).apply()
         viaje.guardar()
 
@@ -299,9 +306,11 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
     /** Antes de borrar viajes viejos, guarda en Descargas los incidentes que falten (regla de respaldo). */
     private fun limpiarViajesAnteriores() {
         carpetaClips(this).listFiles()?.filter { it.isDirectory }?.forEach { d ->
-            Viaje.cargar(d)?.bloques?.filter { it.protegido && !it.exportado }?.forEach { b ->
+            val viejo = Viaje.cargar(d)
+            viejo?.bloques?.filter { it.protegido && !it.exportado }?.forEach { b ->
                 Descargas.copiarClip(this, b)
             }
+            if (viejo != null && viejo.modoUnico && !viejo.unido) Unir.unirViaje(this, viejo)
             d.deleteRecursively()
         }
     }
@@ -436,7 +445,8 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
             synchronized(viaje.bloques) { viaje.bloques.remove(b) }
         }
         if (b.protegido && autoGuardar) exportar(b)
-        if (subirNube) aGaleria(b)
+        // En "un solo vídeo" los bloques no van a la galería: al final se entrega el vídeo unido
+        if (subirNube && !unico) aGaleria(b)
 
         if (inesperado) {
             // Algo cortó la grabación (Android, cámara ocupada…): se retoma solo
@@ -455,6 +465,9 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
 
     /** Borra los bloques normales más viejos (los protegidos nunca se borran). */
     private fun aplicarBucle() {
+        // Un solo vídeo: no se borra nada, salvo que el celular se quede sin espacio (menos de 1,5 GB)
+        if (unico && filesDir.usableSpace > 1_500_000_000L) return
+        if (unico) Registro.escribir("Poco espacio libre: se borran los bloques más viejos sin incidente")
         val normales = synchronized(viaje.bloques) {
             viaje.bloques.filter { !it.protegido && it.terminado && it !== bloqueActual && (!subirNube || it.enGaleria) }
         }
@@ -571,6 +584,7 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
 
     private fun terminar() {
         if (!grabando) return
+        uniendo = unico // antes de marcar que ya no graba, para que la pantalla espere la unión
         Registro.escribir("=== FIN DE VIAJE · ${viaje.contador} bloques · ${"%.1f".format(viaje.distanciaKm)} km")
         grabando = false
         viaje.finIso = isoAhora()
@@ -582,6 +596,14 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
         lectorVacio?.close(); lectorVacio = null
         viaje.guardar()
         Thread {
+            if (unico) {
+                actualizarNotificacionUnion(0)
+                Unir.unirViaje(this, viaje) { p ->
+                    unirPct = p
+                    actualizarNotificacionUnion(p)
+                }
+                uniendo = false
+            }
             guardarReporte()
             h.post {
                 try { bloqueo?.release() } catch (_: Exception) {}
@@ -760,7 +782,10 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
 
     // ---------- Estado para la pantalla ----------
     fun estado(): JSONObject = if (!this::viaje.isInitialized) JSONObject().put("recording", true).put("block", 0) else JSONObject()
-        .put("recording", grabando)
+        .put("recording", grabando || uniendo)
+        .put("joining", uniendo)
+        .put("joinPct", unirPct)
+        .put("single", unico)
         .put("stopping", deteniendo)
         .put("elapsedMs", if (grabando) SystemClock.elapsedRealtime() - inicioViaje else 0)
         .put("block", bloqueActual?.id ?: 0)
@@ -810,6 +835,19 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
             .addAction(Notification.Action.Builder(null, "⚠️ INCIDENTE", pi(ACCION_INCIDENTE, 1)).build())
             .addAction(Notification.Action.Builder(null, "⏹ DETENER", pi(ACCION_DETENER, 2)).build())
             .build()
+    }
+
+    private fun actualizarNotificacionUnion(p: Int) {
+        try {
+            val n = Notification.Builder(this, CANAL)
+                .setSmallIcon(R.drawable.ic_noti)
+                .setContentTitle("JAT Drive: uniendo el vídeo del viaje")
+                .setContentText("$p % · no cierres la app")
+                .setProgress(100, p, false)
+                .setOngoing(true)
+                .build()
+            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(NOTI, n)
+        } catch (_: Exception) {}
     }
 
     private fun actualizarNotificacion() {

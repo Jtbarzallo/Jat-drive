@@ -69,7 +69,14 @@
 - [x] Vigilante: si la cámara no entrega vídeo en 12 s, se reinicia sola y sigue grabando (queda en el registro).
 - [x] En la app se quitó el botón 👁 CÁMARA de la pantalla de manejo.
 
+## Hechas (v1.0.10 — 2026-12-03)
+- [x] Un solo vídeo por viaje (nuevo modo por defecto): por seguridad se graba en partes internas de 5 min y al terminar se unen sin recomprimir en Películas/JATDrive/JAT-Drive_VIAJE_<fecha>.mp4.
+- [x] Si el celular se apaga a mitad del viaje, no se pierde todo: al empezar el siguiente viaje se une lo que quedó.
+- [x] En modo un solo vídeo no se borra nada durante el viaje, salvo que quede menos de 1,5 GB libre.
+- [x] Notificación y pantalla muestran "Uniendo el vídeo… %" al terminar.
+
 ## Pendientes / ideas
+- [ ] Comparar con la app Driver (Driver Technologies) en un viaje real: estabilidad con pantalla apagada.
 - [ ] Brillo bajo automático de noche en la pantalla de manejo.
 - [ ] Aviso de límite de velocidad (idea B).
 - [ ] Reparar clips dañados (reconstruir el índice MP4 usando un clip bueno del mismo celular).

@@ -679,6 +679,7 @@
             <div class="setting">
                 <div>Duración de cada bloque<small>Cada clip de vídeo dura esto</small></div>
                 <select id="setBlockDuration">
+                    <option value="0">Todo el viaje (un solo video)</option>
                     <option value="60000">1 min</option>
                     <option value="120000">2 min</option>
                     <option value="180000">3 min</option>
@@ -841,7 +842,7 @@
 
         // --- CONFIGURACIÓN (editable desde Ajustes) ---
         const DEFAULT_SETTINGS = {
-            blockDurationMs: 120000, // Bloques de 2 minutos
+            blockDurationMs: 0,      // 0 = un solo video por viaje (en la app); si no, bloques de N ms
             maxNormalBlocks: 5,      // Máximo de bloques no protegidos en bucle
             gForceThreshold: 22,     // Umbral de sacudida/frenazo brusco (m/s²). 0 = apagado
             burnHud: true,           // Sello de fecha/hora/velocidad dentro del vídeo
@@ -853,6 +854,7 @@
             autoStopCharger: true    // Terminar el viaje si deja de cargar 2 min (carro apagado)
         };
         const IS_APP = typeof window.JATAndroid !== 'undefined';
+        function webBlockMs() { return settings.blockDurationMs || 120000; }
         const INCIDENT_COOLDOWN_MS = 8000;   // Evita marcar 20 incidentes por un solo bache
         const PRE_PROTECT_MS = 30000;        // Si el incidente ocurre al inicio del bloque, protege también el anterior
         const POST_PROTECT_MS = 20000;       // Si ocurre al final del bloque, protege también el siguiente
@@ -922,6 +924,8 @@
         function loadSettings() {
             try {
                 const s = JSON.parse(localStorage.getItem('jatdrive_settings') || '{}');
+                // v2: por defecto un solo video por viaje
+                if ((s.v || 1) < 2) { s.blockDurationMs = 0; s.v = 2; }
                 return { ...DEFAULT_SETTINGS, ...s };
             } catch (e) { return { ...DEFAULT_SETTINGS }; }
         }
@@ -1500,7 +1504,7 @@
                 const idx = videoBlocks.indexOf(currentBlock);
                 if (idx > 0) protectBlock(videoBlocks[idx - 1]);
             }
-            if (settings.blockDurationMs - elapsed < POST_PROTECT_MS) protectNextBlock = true;
+            if (webBlockMs() - elapsed < POST_PROTECT_MS) protectNextBlock = true;
 
             // Avisos
             flashUntil = now + 2500;
@@ -1550,7 +1554,7 @@
 
             // Rotar bloque al cumplirse la duración
             if (mediaRecorder && mediaRecorder.state === "recording" &&
-                Date.now() - blockStartTime >= settings.blockDurationMs) {
+                Date.now() - blockStartTime >= webBlockMs()) {
                 mediaRecorder.stop(); // onstop inicia el siguiente bloque
             }
             if ((Date.now() - tripStartTime) % 30000 < 1000) saveTripMeta();
@@ -2014,7 +2018,9 @@
             $('sumKm').textContent = `${(km || 0).toFixed(1)} km`;
             $('sumInc').textContent = inc || 0;
             $('sumNote').textContent = IS_APP
-                ? (settings.cloudUpload ? 'Clips en Películas/JATDrive (se suben a OneDrive con WiFi). Incidentes y reporte en Descargas/JATDrive.' : 'Incidentes y reporte en Descargas/JATDrive.')
+                ? (settings.blockDurationMs === 0
+                    ? 'Video completo del viaje (un solo archivo) en Películas/JATDrive' + (settings.cloudUpload ? ', se sube a OneDrive con WiFi.' : '.') + ' Incidentes y reporte en Descargas/JATDrive.'
+                    : (settings.cloudUpload ? 'Clips en Películas/JATDrive (se suben a OneDrive con WiFi). Incidentes y reporte en Descargas/JATDrive.' : 'Incidentes y reporte en Descargas/JATDrive.'))
                 : 'Reporte e incidentes en Descargas.';
             $('summaryModal').classList.add('open');
         }
@@ -2073,6 +2079,12 @@
             if (st.recording) {
                 if (!isRecording) appSetRecordingUi(true);
                 if (st.stopping) { statusBadge.textContent = 'GUARDANDO…'; statusBadge.classList.remove('recording'); }
+                if (st.joining) {
+                    statusBadge.textContent = `UNIENDO ${st.joinPct || 0}%`;
+                    $('driveStopTxt').textContent = `UNIENDO ${st.joinPct || 0}%`;
+                    $('driveRec').textContent = 'Uniendo el video del viaje…';
+                    return;
+                }
                 liveTimerEl.textContent = formatDuration(st.elapsedMs || 0);
                 liveSpeedEl.textContent = st.speed || 0;
                 gpsAccuracyEl.textContent = st.accuracy >= 0 ? `GPS: ±${st.accuracy}m` : 'GPS: Buscando...';
