@@ -72,6 +72,29 @@ class Bloque(val id: Int, val inicioIso: String, val archivo: File) {
         return "JAT-Drive_${if (protegido) "INCIDENTE_" else ""}${sello(ms)}_B$id.mp4"
     }
 
+    /** Subtítulos: fecha/hora, velocidad y GPS segundo a segundo (los muestran VLC, MX Player…). */
+    fun srt(): String {
+        val puntos = synchronized(telemetria) { telemetria.toList() }
+        val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+        val local = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+        fun tc(ms: Long): String {
+            val h = ms / 3600000; val m = (ms / 60000) % 60; val s = (ms / 1000) % 60; val r = ms % 1000
+            return String.format(Locale.US, "%02d:%02d:%02d,%03d", h, m, s, r)
+        }
+        val sb = StringBuilder()
+        puntos.forEachIndexed { i, p ->
+            val fin = puntos.getOrNull(i + 1)?.t ?: (p.t + 1000)
+            if (fin <= p.t) return@forEachIndexed
+            val hora = try { local.format(iso.parse(p.iso.take(19))!!) } catch (e: Exception) { p.iso }
+            sb.append(i + 1).append('\n')
+                .append(tc(p.t)).append(" --> ").append(tc(fin)).append('\n')
+                .append("$hora · ${p.speed} km/h · ")
+                .append(String.format(Locale.US, "%.5f, %.5f", p.lat, p.lng)).append(" · JAT Drive B$id")
+                .append("\n\n")
+        }
+        return sb.toString()
+    }
+
     fun json(): JSONObject = JSONObject()
         .put("id", id).put("inicio", inicioIso).put("protegido", protegido)
         .put("terminado", terminado).put("exportado", exportado).put("enGaleria", enGaleria)

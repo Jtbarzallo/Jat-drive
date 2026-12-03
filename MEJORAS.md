@@ -43,7 +43,15 @@
 - [x] Botón "▶ Abrir en reproductor" para ver el clip en el reproductor del celular.
 - [x] En revisión, la etiqueta de arriba muestra cuántos clips hay.
 
+## Hechas (v1.0.6 — 2026-12-02)
+- [x] Arreglo: el vídeo se trababa / se veía en cámara lenta. Se quitó el sello dibujado en cada cuadro.
+- [x] Vídeo HD a 30 cuadros fijos y 6 Mbps (~45 MB por minuto; antes ~100 MB por minuto).
+- [x] Fecha, hora, velocidad y GPS en subtítulos .srt al lado de cada clip guardado en Descargas/JATDrive.
+- [x] "Abrir en reproductor" sin selector (el reproductor de Xiaomi daba error).
+- [x] Vista previa más liviana (modo rendimiento).
+
 ## Pendientes / ideas
+- [ ] Volver a poner el sello dentro del vídeo sin trabarlo (probar con OverlayEffect con cola o a 1 cuadro por segundo).
 - [ ] Subida directa a OneDrive desde JAT Drive (necesita registrar la app en Microsoft/Azure).
 - [ ] Confirmar en el Redmi que el sello sale derecho en vertical y horizontal.
 - [ ] Mapa sin internet (guardar mapas de Cuenca).

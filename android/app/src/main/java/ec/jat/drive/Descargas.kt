@@ -84,8 +84,15 @@ object Descargas {
         }
     }
 
+    /** Copia el clip y, al lado, sus subtítulos .srt con fecha, hora, velocidad y GPS. */
+    fun copiarClip(c: Context, b: Bloque): Boolean {
+        val ok = copiar(c, b.archivo, b.nombreDescarga(), "video/mp4")
+        if (ok) texto(c, b.nombreDescarga().removeSuffix(".mp4") + ".srt", b.srt(), null, "application/x-subrip")
+        return ok
+    }
+
     /** Escribe (o sobrescribe, si ya existe [uriPrevio]) un archivo de texto. Devuelve su Uri. */
-    fun texto(c: Context, nombre: String, contenido: String, uriPrevio: String?): String? {
+    fun texto(c: Context, nombre: String, contenido: String, uriPrevio: String?, mime: String = "application/json"): String? {
         if (uriPrevio != null) {
             try {
                 c.contentResolver.openOutputStream(Uri.parse(uriPrevio), "wt")?.use {
@@ -95,7 +102,7 @@ object Descargas {
             } catch (_: Exception) {
             }
         }
-        val (uri, out) = abrir(c, nombre, "application/json") ?: return null
+        val (uri, out) = abrir(c, nombre, mime) ?: return null
         return try {
             out.write(contenido.toByteArray())
             cerrar(c, uri, out)

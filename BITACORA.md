@@ -29,3 +29,8 @@
 ## 2026-12-02 · v1.0.5
 - Primera prueba real de Jorge: grabó 4 bloques de 5 min, ruta y distancia bien, clip guardado en Descargas/JATDrive. El vídeo no se reproducía dentro de la app.
 - Arreglo: servidor interno de clips (solo 127.0.0.1, con clave aleatoria) con soporte para adelantar; botón para abrir el clip en el reproductor del celular; mensaje si un clip no se puede ver.
+
+## 2026-12-02 · v1.0.6
+- Jorge reportó: el vídeo se traba, como TV con mal internet, en cámara lenta cuadro por cuadro. Celular en soporte horizontal. Clip de 5 min pesaba 503 MB.
+- Causa probable: el sello dibujado en cada cuadro (OverlayEffect) + bitrate muy alto. Se quitó el sello del vídeo, se fijó 30 fps y 6 Mbps.
+- Respaldo: el .srt con fecha/velocidad/GPS se guarda junto a cada clip en Descargas/JATDrive.

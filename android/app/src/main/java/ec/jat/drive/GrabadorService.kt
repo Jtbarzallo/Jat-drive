@@ -221,7 +221,7 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
     private fun limpiarViajesAnteriores() {
         carpetaClips(this).listFiles()?.filter { it.isDirectory }?.forEach { d ->
             Viaje.cargar(d)?.bloques?.filter { it.protegido && !it.exportado }?.forEach { b ->
-                Descargas.copiar(this, b.archivo, b.nombreDescarga(), "video/mp4")
+                Descargas.copiarClip(this, b)
             }
             d.deleteRecursively()
         }
@@ -239,22 +239,21 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
                 val pv = Preview.Builder().build()
                 preview = pv
 
+                // HD a 30 cuadros fijos y 6 Mbps: video fluido y ~45 MB por minuto
                 val rec = Recorder.Builder()
                     .setQualitySelector(
                         QualitySelector.from(Quality.HD, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD))
-                    ).build()
-                val vc = VideoCapture.withOutput(rec)
+                    )
+                    .setTargetVideoEncodingBitRate(6_000_000)
+                    .build()
+                val vc = VideoCapture.Builder(rec)
+                    .setTargetFrameRate(android.util.Range(30, 30))
+                    .build()
                 video = vc
 
+                // El sello ya no se dibuja en cada cuadro (trababa el video):
+                // la fecha, hora, velocidad y GPS van en un archivo de subtítulos .srt
                 val grupo = UseCaseGroup.Builder().addUseCase(pv).addUseCase(vc)
-                if (conSello) {
-                    val hilo = HandlerThread("sello").apply { start() }
-                    hiloSello = hilo
-                    val ef = OverlayEffect(CameraEffect.VIDEO_CAPTURE, 0, Handler(hilo.looper)) { }
-                    ef.setOnDrawListener { frame -> dibujarSello(frame); true }
-                    efecto = ef
-                    grupo.addEffect(ef)
-                }
                 camara = p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, grupo.build())
                 aplicarVista()
                 nuevoBloque()
@@ -371,7 +370,7 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
     private fun exportar(b: Bloque) {
         if (b.exportado || !b.terminado) return
         Thread {
-            if (Descargas.copiar(this, b.archivo, b.nombreDescarga(), "video/mp4")) {
+            if (Descargas.copiarClip(this, b)) {
                 b.exportado = true
                 viaje.guardar()
             }
@@ -392,7 +391,7 @@ class GrabadorService : LifecycleService(), SensorEventListener, LocationListene
     }
 
     fun exportarBloque(b: Bloque): Boolean {
-        val ok = Descargas.copiar(this, b.archivo, b.nombreDescarga(), "video/mp4")
+        val ok = Descargas.copiarClip(this, b)
         if (ok) b.exportado = true
         return ok
     }

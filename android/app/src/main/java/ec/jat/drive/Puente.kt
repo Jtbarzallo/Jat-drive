@@ -95,7 +95,8 @@ class Puente(private val act: MainActivity) {
             val i = Intent(Intent.ACTION_VIEW)
                 .setDataAndType(uri, "video/mp4")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            act.startActivity(Intent.createChooser(i, "Abrir clip B$id").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            i.clipData = android.content.ClipData.newRawUri("clip", uri)
+            act.startActivity(i)
             true
         } catch (e: Exception) {
             false
@@ -106,7 +107,7 @@ class Puente(private val act: MainActivity) {
     fun exportClip(id: Int): Boolean {
         val v = viajeActual() ?: return false
         val b = v.bloques.firstOrNull { it.id == id } ?: return false
-        val ok = Descargas.copiar(act, b.archivo, b.nombreDescarga(), "video/mp4")
+        val ok = Descargas.copiarClip(act, b)
         if (ok) { b.exportado = true; if (GrabadorService.activo == null) v.guardar() }
         return ok
     }
@@ -116,7 +117,7 @@ class Puente(private val act: MainActivity) {
         val v = viajeActual() ?: return 0
         var n = 0
         v.bloques.filter { it.protegido && it.archivo.isFile }.forEach { b ->
-            if (Descargas.copiar(act, b.archivo, b.nombreDescarga(), "video/mp4")) { b.exportado = true; n++ }
+            if (Descargas.copiarClip(act, b)) { b.exportado = true; n++ }
         }
         if (GrabadorService.activo == null) v.guardar()
         return n

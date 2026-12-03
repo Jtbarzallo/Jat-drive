@@ -659,7 +659,7 @@
             </div>
 
             <div class="setting">
-                <div>Sello en el vídeo<small>Graba fecha, hora, velocidad y GPS dentro del vídeo</small></div>
+                <div id="burnHudLabel">Sello en el vídeo<small>Graba fecha, hora, velocidad y GPS dentro del vídeo</small></div>
                 <input type="checkbox" id="setBurnHud">
             </div>
 
@@ -2004,6 +2004,8 @@
         // --- INICIO ---
         if (IS_APP) {
             document.body.classList.add('app');
+            // En la app, la fecha/velocidad/GPS van en subtítulos .srt junto a cada clip guardado
+            $('setBurnHud').closest('.setting').style.display = 'none';
             appStartPolling(); // por si el grabador ya estaba grabando
         } else {
             initCamera();
