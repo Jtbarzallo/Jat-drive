@@ -1,5 +1,8 @@
 # Bitácora — JAT Drive
 
+> 📌 **Regla fija de Jorge (24 dic 2026), para todas las aplicaciones:** estar siempre a la vanguardia.
+> En cada cambio: hacer lluvia de ideas, buscar mejoras en cualquier aspecto (no solo las que pide Jorge), avisarle y proponerle innovaciones. Lo propuesto se anota en la lista de mejoras y lo hecho, aquí.
+
 ## 2026-12-01 · v1.0
 - Se completó el código de "DashCam Vial" (llegó cortado en `startNewBlock`) y se renombró a **JAT Drive**.
 - Mejoras: ver MEJORAS.md (v1.0).
